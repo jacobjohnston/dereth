@@ -13,6 +13,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 ([`RELEASING.md`](RELEASING.md)).
 
 ## Unreleased
+- `set-characterplus <character> [on|off]` puts the + before a character's name, or takes it away.
 
 ## 0.4.2 (2026-12-03)
 - New Dereth servers take any land of the world's format, not one exact build.

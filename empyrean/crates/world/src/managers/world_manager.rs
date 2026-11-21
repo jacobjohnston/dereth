@@ -1082,10 +1082,11 @@ pub fn idle_game_world_rate(empty: f64) -> u32 {
 }
 
 /// Not ACE (V-idle-world): whether anyone is on: a client connected, at character select or further, or
-/// a player in the world who is not an AI Player.
+/// a player in the world who is not an AI Player; a staged battle counts too.
 #[must_use]
 pub fn anyone_on(w: &World) -> bool {
     w.net.sessions().next().is_some()
+        || crate::staged_battles::busy(w)
         || w.player_manager
             .online_players
             .keys()

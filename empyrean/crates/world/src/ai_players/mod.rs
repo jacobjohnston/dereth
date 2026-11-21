@@ -1230,21 +1230,22 @@ fn ammo_class(w: &mut World, ammo_type: i32) -> Option<u32> {
 pub fn plainest_ammo(content: &dyn empyrean_content::WorldDatabase) -> BTreeMap<i32, u32> {
     use empyrean_entity::enums::{PropertyInt, WeenieType};
     let mut plainest: BTreeMap<i32, (i32, u32)> = BTreeMap::new();
-    for g in content.get_all_weenies() {
+    // Read past the weenie cache, which a whole read fills with every weenie.
+    content.for_each_weenie(&mut |g| {
         if g.r#type != WeenieType::Ammunition.0.cast_signed() {
-            continue;
+            return;
         }
         let int = |p: PropertyInt| {
             let mut all = g.weenie_properties_int.iter();
             all.find(|i| i.r#type == p.0).map(|i| i.value)
         };
         let Some(ammo_type) = int(PropertyInt::AmmoType) else {
-            continue;
+            return;
         };
         let this = (int(PropertyInt::Value).unwrap_or(i32::MAX), g.class_id);
         let best = plainest.entry(ammo_type).or_insert(this);
         *best = this.min(*best);
-    }
+    });
     plainest
         .into_iter()
         .map(|(k, (_, class))| (k, class))

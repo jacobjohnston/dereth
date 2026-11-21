@@ -6,7 +6,9 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use dereth_world_places::{GameEvent, Landmark, Placement, Sending, Spawn, Spot, WorldSource};
+use dereth_world_places::{
+    Encounter, GameEvent, Landmark, Placement, Sending, Spawn, Spot, WorldSource,
+};
 
 use crate::models::world::{LandblockInstance, Weenie};
 use crate::WorldDatabase;
@@ -111,6 +113,22 @@ impl WorldSource for ServerContent<'_> {
             })
             .collect()
     }
+
+    fn encounters(&self) -> Vec<Encounter> {
+        let mut out = Vec::new();
+        for block in 0..=0xFFFF_u16 {
+            out.extend(
+                self.content
+                    .get_cached_encounters_by_landblock(block)
+                    .iter()
+                    .map(|e| Encounter {
+                        landblock: u32::from(block),
+                        wcid: e.weenie_class_id,
+                    }),
+            );
+        }
+        out
+    }
 }
 
 fn placement(i: &LandblockInstance) -> Placement {
@@ -200,6 +218,11 @@ fn weenie(w: &Weenie) -> dereth_world_places::Weenie {
                     ],
                 },
             })
+            .collect(),
+        emotes: w
+            .weenie_properties_emote
+            .iter()
+            .map(|e| e.category)
             .collect(),
     }
 }

@@ -102,7 +102,21 @@ pub fn activate_links(
         )));
         let child = wo.guid;
         if let Err(dup) = w.objects.insert(wo) {
-            log::error!("ActivateLinks: linked object 0x{} is already in the world; the new copy is dropped", dup.guid);
+            // Not ACE: one instance linked from several parents (a boot spot several cottages
+            // share) is one object here, linked to each; ACE made a copy per parent.
+            let shared = w.objects.get(child).is_some_and(|o| {
+                o.wo.world_object_links.parent_link.is_some()
+                    && o.biota.weenie_class_id == dup.biota.weenie_class_id
+            });
+            if shared {
+                if let Some(p) = w.objects.get_mut(parent) {
+                    if !p.wo.world_object_links.child_links.contains(&child) {
+                        p.wo.world_object_links.child_links.push(child);
+                    }
+                }
+            } else {
+                log::error!("ActivateLinks: linked object 0x{} is already in the world; the new copy is dropped", dup.guid);
+            }
             continue;
         }
         crate::world_objects::creature::post_insert(w, child);

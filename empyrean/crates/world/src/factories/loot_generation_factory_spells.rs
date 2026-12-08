@@ -551,12 +551,23 @@ fn roll_era_cantrip(wo: &WorldObject, profile: &TreasureDeath, roll: &TreasureRo
 /// A minor cantrip adds `rng(5, 10)`, a higher one `rng(10, 20)`.
 // ACE: LootGenerationFactory.RollCantripDifficulty
 fn roll_cantrip_difficulty(w: &World, cantrip_ids: &[SpellId]) -> f32 {
+    cantrip_difficulty(cantrip_ids, |spell| spell_levels(w, spell))
+}
+
+/// [`roll_cantrip_difficulty`] with each cantrip's family from `levels`.
+fn cantrip_difficulty(
+    cantrip_ids: &[SpellId],
+    levels: impl Fn(SpellId) -> Option<Vec<SpellId>>,
+) -> f32 {
     let mut item_difficulty = 0.0f32;
 
     for &cantrip_id in cantrip_ids {
-        let cantrip_levels = spell_levels(w, cantrip_id);
+        let cantrip_levels = levels(cantrip_id);
 
-        let Some(cantrip_levels) = cantrip_levels.filter(|l| l.len() == 4) else {
+        // DIVERGE: the Infiltration era's weapon aptitudes (Crossbow, Spear, Unarmed...) have three
+        // levels, no Legendary; ACE's tables have only four-level cantrips.
+        let four_or_era = |l: &Vec<SpellId>| l.len() == 4 || l.len() == 3;
+        let Some(cantrip_levels) = cantrip_levels.filter(four_or_era) else {
             log::error!("RollCantripDifficulty({cantrip_id}) - unknown cantrip");
             continue;
         };
@@ -730,4 +741,24 @@ fn get_spell_code_dynamic_clothing_armor(wo: &WorldObject, roll: &TreasureRoll) 
         if is_armor { "True" } else { "False" }
     );
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An era weapon aptitude cantrip (three levels) adds its difficulty as a retail one does.
+    #[test]
+    fn an_era_aptitude_cantrip_adds_difficulty() {
+        for (cantrip, low, high) in [
+            (SpellId::CANTRIPCROSSBOWAPTITUDE1, 5.0, 10.0),
+            (SpellId::CANTRIPSPEARAPTITUDE2, 10.0, 20.0),
+            (SpellId::CANTRIPHEAVYWEAPONSAPTITUDE1, 5.0, 10.0),
+        ] {
+            let d = cantrip_difficulty(&[cantrip], |s| {
+                spell_level_progression::get_spell_levels(s).map(<[SpellId]>::to_vec)
+            });
+            assert!((low..=high).contains(&d), "{cantrip:?}: {d}");
+        }
+    }
 }

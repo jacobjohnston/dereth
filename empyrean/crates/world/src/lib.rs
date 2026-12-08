@@ -30,6 +30,7 @@
 pub mod ace_loot_rows;
 pub mod ai_players;
 pub mod automation_status;
+pub mod character_looks;
 pub mod dispatch;
 pub mod federation;
 pub mod loot_pools;

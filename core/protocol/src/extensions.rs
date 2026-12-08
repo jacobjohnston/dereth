@@ -14,6 +14,8 @@
 //! - [`AUTOMATION_STATUS`]: Pyreal sends [`AutomationStatus`], the automation features running
 //!   and whether the player is at the keyboard, when that changes and at most once every 10
 //!   seconds.
+//! - [`CHARACTER_LOOKS`]: the server sends [`CharacterLooks`], how each listed character looks,
+//!   at character select, so a client can show characters it has never seen in the world.
 
 use crate::archive::{Reader, Writer};
 use crate::error::MessageError;
@@ -93,7 +95,8 @@ py_messages!(
     AiFellows,
     Waypoint,
     JournalEntry,
-    AutomationStatus
+    AutomationStatus,
+    CharacterLooks
 );
 
 /// Py `0x0000` Version (both directions): the newest Py protocol the sender speaks and the oldest
@@ -142,6 +145,8 @@ pub const AI_FELLOWS: &str = "ai_fellows";
 pub const ADVOCATE_OFFERS: &str = "advocate_offers";
 /// The automation status extension.
 pub const AUTOMATION_STATUS: &str = "automation_status";
+/// The character looks extension.
+pub const CHARACTER_LOOKS: &str = "character_looks";
 
 /// Py `0x0001` Extensions (both directions): extensions by name. From the client, those it
 /// knows; from the server, those of them it has.
@@ -361,6 +366,63 @@ impl PyMessage for AutomationStatus {
     }
 }
 
+/// One character in [`CharacterLooks`]: its id, as in the character list, and how it looks as it
+/// last stood in the world.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CharacterLook {
+    pub guid: u32,
+    /// The setup it is built from (a full `0x02` id).
+    pub setup: u32,
+    /// Its motion table (a full `0x09` id); 0 when none.
+    pub motion_table: u32,
+    /// Its heritage group.
+    pub heritage: u32,
+    pub level: u32,
+    pub scale: f32,
+    /// What it wears and how it is coloured, packed as in `0xF745`.
+    pub desc: crate::types::ObjDesc,
+}
+
+/// Py `0x0007` CharacterLooks (server to client): the looks of the characters in the list,
+/// sent at character select. A character the server cannot describe is left out. A reader
+/// ignores bytes after the list, so later fields go after it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CharacterLooks {
+    pub looks: Vec<CharacterLook>,
+}
+
+impl PyMessage for CharacterLooks {
+    const SUB: u16 = sub::CHARACTER_LOOKS;
+
+    fn read_py(r: &mut Reader<'_>) -> Result<Self, MessageError> {
+        let looks = r.packed_list(|r| {
+            Ok(CharacterLook {
+                guid: r.u32()?,
+                setup: r.u32()?,
+                motion_table: r.u32()?,
+                heritage: r.u32()?,
+                level: r.u32()?,
+                scale: r.f32()?,
+                desc: crate::types::ObjDesc::read(r)?,
+            })
+        })?;
+        let _later = r.rest();
+        Ok(Self { looks })
+    }
+
+    fn write_py(&self, w: &mut Writer) -> Result<(), MessageError> {
+        w.packed_list(&self.looks, |w, l| {
+            w.u32(l.guid);
+            w.u32(l.setup);
+            w.u32(l.motion_table);
+            w.u32(l.heritage);
+            w.u32(l.level);
+            w.f32(l.scale);
+            l.desc.write(w)
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -417,6 +479,36 @@ mod tests {
                 location: None,
             },
             sub::JOURNAL_ENTRY,
+        );
+        round_trip(
+            &CharacterLooks {
+                looks: vec![CharacterLook {
+                    guid: 0x5000_0001,
+                    setup: 0x0200_0001,
+                    motion_table: 0x0900_0001,
+                    heritage: 1,
+                    level: 42,
+                    scale: 1.0,
+                    desc: crate::types::ObjDesc {
+                        palette_id: 0x0400_007E,
+                        subpalettes: vec![crate::types::objdesc::Subpalette {
+                            sub_id: 0x0400_1234,
+                            offset: 3,
+                            num_colors: 2,
+                        }],
+                        texture_changes: vec![crate::types::objdesc::TextureMapChange {
+                            part_index: 16,
+                            old_tex_id: 0x0500_0001,
+                            new_tex_id: 0x0500_0002,
+                        }],
+                        anim_part_changes: vec![crate::types::objdesc::AnimPartChange {
+                            part_index: 16,
+                            part_id: 0x0100_0003,
+                        }],
+                    },
+                }],
+            },
+            sub::CHARACTER_LOOKS,
         );
     }
 

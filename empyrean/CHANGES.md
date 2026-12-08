@@ -20,6 +20,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 - With no one on, the world updates 10 times a second after 2 minutes and once a second after 5, so an empty server uses far less CPU. At once a second it also lets go of cached data it can read again, and hands the memory it freed back to the system. A server starting with no one on begins at once a second. The `idle_world_slowdown` server property turns it off.
 - A world with a data overlay starts about 12 seconds faster: the server takes the base dat files' sizes from their directories instead of reading every file.
 - With data patching on, the server starts faster and uses less memory: it reads and compresses a data file only when a client needs it.
+- The server no longer keeps every weenie in memory after start-up. On End of Retail that saves about 300 MB.
 
 ## 0.4.2 (2026-12-03)
 - New Dereth servers take any land of the world's format, not one exact build.

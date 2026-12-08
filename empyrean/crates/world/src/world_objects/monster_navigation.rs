@@ -80,6 +80,8 @@ pub struct MonsterNavigationFields {
     /// Not ACE's (retail, V541): the distance from the target the current attack chase stops at,
     /// drawn once per chase ([`draw_chase_distance`]); `None` until drawn, which leaves ACE's.
     pub chase_distance: Option<f32>,
+    /// Not ACE's (local, V599): the idle wander's state, with the `monster_wander` option.
+    pub wander: crate::world_objects::monster_wander::WanderState,
 }
 
 /// `Creature`'s `Monster_Navigation.cs` fields.

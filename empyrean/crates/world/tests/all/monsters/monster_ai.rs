@@ -594,8 +594,13 @@ impl H {
 
     /// A melee monster with the combat table, placed at `x, y`.
     pub(crate) fn monster(&mut self, x: f32, y: f32) {
-        self.creature(Class::Creature, MONSTER, "Drudge", x, y);
-        let o = self.w.objects.get_mut(MONSTER).unwrap();
+        self.monster_as(MONSTER, x, y);
+    }
+
+    /// [`H::monster`] with its own guid.
+    pub(crate) fn monster_as(&mut self, guid: ObjectGuid, x: f32, y: f32) {
+        self.creature(Class::Creature, guid, "Drudge", x, y);
+        let o = self.w.objects.get_mut(guid).unwrap();
         o.set_property(PropertyDataId::CombatTable, CMT);
         o.set_property(PropertyFloat::PowerupTime, 1.0);
         // the attacking body part (`DamageEvent.GetBaseDamage` picks it)
@@ -610,7 +615,7 @@ impl H {
             },
         );
         o.biota.properties_body_part = Some(Arc::new(parts));
-        self.place(MONSTER);
+        self.place(guid);
     }
 
     pub(crate) fn place(&mut self, g: ObjectGuid) {

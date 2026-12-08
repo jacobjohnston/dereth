@@ -14,7 +14,7 @@ use crate::world_objects::monster_combat;
 use crate::world_objects::world_object::WorldObject;
 use crate::world_objects::{
     creature_equipment, monster_awareness, monster_inventory, monster_magic, monster_missile,
-    monster_navigation,
+    monster_navigation, monster_wander,
 };
 use crate::World;
 
@@ -103,8 +103,16 @@ pub fn monster_tick(w: &mut World, this: ObjectGuid, current_unix_time: f64) {
             monster_awareness::faction_mob_check_monsters(w, this);
         }
 
+        // DIVERGE: V599, an idle monster may wander round its spawn (the monster_wander option).
+        if !monster_awareness::is_awake(w, this) {
+            monster_wander::tick(w, this, current_unix_time);
+        }
+
         return;
     }
+
+    // DIVERGE: V599, a monster awake ends its wander's leg.
+    monster_wander::on_awake(w, this);
 
     if monster_combat::is_dead(w.objects.get(this).expect("ACE: this")) {
         return;

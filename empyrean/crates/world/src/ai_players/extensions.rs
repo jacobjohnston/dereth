@@ -5,7 +5,7 @@
 
 use dereth_protocol::extensions::{
     AiFellow, AiFellows, DerethExtensions, JournalEntry, Waypoint, ADVOCATE_OFFERS, AI_FELLOWS,
-    AUTOMATION_STATUS,
+    AUTOMATION_STATUS, CHARACTER_LOOKS,
 };
 use empyrean_entity::enums::ChatMessageType;
 use empyrean_entity::{ObjectGuid, Position};
@@ -14,8 +14,14 @@ use empyrean_net::SessionId;
 use crate::network::managers::inbound_message_manager::{HandlerResult, Payload};
 use crate::World;
 
-/// The extensions this server has (`automation_status` is [`crate::automation_status`]).
-pub const KNOWN: [&str; 3] = [AI_FELLOWS, ADVOCATE_OFFERS, AUTOMATION_STATUS];
+/// The extensions this server has (`automation_status` is [`crate::automation_status`],
+/// `character_looks` [`crate::character_looks`]).
+pub const KNOWN: [&str; 4] = [
+    AI_FELLOWS,
+    ADVOCATE_OFFERS,
+    AUTOMATION_STATUS,
+    CHARACTER_LOOKS,
+];
 
 /// Py Extensions from a client: the extensions it knows. Keeps those this server has too, and says
 /// which; a client whose Py Version is too old, or unsaid, is answered with none.
@@ -37,6 +43,7 @@ pub fn handshake(w: &mut World, message: &mut Payload<'_>, session: SessionId) -
         s.extensions = both;
     }
     crate::py::send(w, session, &answer);
+    crate::character_looks::send(w, session);
     Ok(())
 }
 

@@ -693,6 +693,7 @@ pub fn character_delete(
                     let msg = game_message_character_list(w, &s.characters, s);
                     enqueue_send(w, session, msg);
                 }
+                crate::character_looks::send(w, session);
 
                 player_manager::handle_player_delete(w, character_id);
             } else {

@@ -194,13 +194,15 @@ fn build_house_id_to_guid(w: &mut World) {
     // `from weenie in ctx.Weenie join inst in ctx.LandblockInstance on weenie.ClassId equals
     // inst.WeenieClassId where weenie.Type == (int)WeenieType.House`
     let house_type = i32::try_from(WeenieType::House.0).expect("fits");
-    let house_weenies: std::collections::HashMap<u32, String> = w
-        .content
-        .get_all_weenies()
-        .into_iter()
-        .filter(|x| x.r#type == house_type)
-        .map(|x| (x.class_id, x.class_name))
-        .collect();
+    // DIVERGE: read past the weenie cache, which `GetAllWeenies` fills with every weenie in the
+    // world (about 300 MB on End of Retail) for the life of the server.
+    let mut house_weenies: std::collections::HashMap<u32, String> =
+        std::collections::HashMap::new();
+    w.content.for_each_weenie(&mut |x| {
+        if x.r#type == house_type {
+            house_weenies.insert(x.class_id, x.class_name.clone());
+        }
+    });
 
     // DIVERGE: the join is read landblock by landblock over the landblocks holding a slumlord
     // (`GetHousesAll`), not over every instance: the only reader, `GetHouseGuid`, picks the house on

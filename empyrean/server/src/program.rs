@@ -88,6 +88,12 @@ pub struct Options {
     /// Not ACE, hidden: `--update-test-version <version>`, for the updater's own tests: the updater
     /// takes this process for that version (`crate::server_update::TEST_VERSION_FLAG`).
     pub update_test_version: Option<String>,
+    /// Not ACE: `--write-places <file>`: write the world's places (the document `GET /places`
+    /// serves, [`empyrean_server::portal_table`]) to `<file>` and exit, without starting the world.
+    pub write_places: Option<PathBuf>,
+    /// Not ACE: `--write-marks <file>`: write the world's map marks (the document `GET /marks`
+    /// serves) to `<file>` and exit, as `--write-places` does; the two may be given together.
+    pub write_marks: Option<PathBuf>,
 }
 
 impl Options {
@@ -133,6 +139,17 @@ impl Options {
                     options.update_test_version =
                         Some(args.next().ok_or("--update-test-version needs a version")?)
                 }
+                "--write-places" => {
+                    options.write_places = Some(PathBuf::from(
+                        args.next()
+                            .ok_or("--write-places needs the path to write")?,
+                    ))
+                }
+                "--write-marks" => {
+                    options.write_marks = Some(PathBuf::from(
+                        args.next().ok_or("--write-marks needs the path to write")?,
+                    ))
+                }
                 "--help" | "-h" => return Err(USAGE.to_owned()),
                 other => return Err(format!("unknown argument: {other}")),
             }
@@ -151,7 +168,7 @@ impl Options {
 }
 
 /// The usage line (`--help`).
-pub const USAGE: &str = "usage: empyrean-server [--config <empyrean.toml>] [--run-for <seconds>] [--status <ip>:<port>]\n       empyrean-server --write-config [<path>] [--from <Config.js>] [--out <path>]\n       empyrean-server --version";
+pub const USAGE: &str = "usage: empyrean-server [--config <empyrean.toml>] [--run-for <seconds>] [--status <ip>:<port>]\n       empyrean-server [--config <empyrean.toml>] [--write-places <file>] [--write-marks <file>]\n       empyrean-server --write-config [<path>] [--from <Config.js>] [--out <path>]\n       empyrean-server --version";
 
 // ACE: Program.Main
 /// Brings the server up, runs it until Ctrl-C or `--run-for`, and shuts it down.
@@ -272,7 +289,10 @@ pub fn main(options: &Options) -> ExitCode {
     } else {
         log::info!("DAT Patching Disabled...");
     }
-    start_bulk_patch(&config, on_land);
+    let writing = options.write_places.is_some() || options.write_marks.is_some();
+    if !writing {
+        start_bulk_patch(&config, on_land);
+    }
 
     log::info!("Initializing DatabaseManager...");
     let clock = Arc::new(SystemClock::new());
@@ -446,6 +466,9 @@ pub fn main(options: &Options) -> ExitCode {
             }
         );
     }
+    if writing {
+        return write_documents(options, &config, &content, &dats);
+    }
     // DatabaseManager.Shard and .Authentication: shard.db and auth.db (database.shard_db_path,
     // database.auth_db_path).
     let opened = database_manager::open_databases(
@@ -486,6 +509,8 @@ pub fn main(options: &Options) -> ExitCode {
     let world_loop_ended = Arc::new(AtomicBool::new(false));
     // Not ACE: the status endpoint's portal table reads the same content, off the world thread.
     let portal_content = Arc::clone(&content);
+    // Its map marks tell a building's rooms from a dungeon's by the cell dat.
+    let portal_dats = Arc::clone(&dats);
     let world_thread = {
         let loop_ended = Arc::clone(&world_loop_ended);
         let clock = Arc::clone(&clock);
@@ -701,6 +726,7 @@ pub fn main(options: &Options) -> ExitCode {
         started,
         &portal_content,
         era,
+        portal_dats,
     );
 
     // Not ACE: the admin channel (`server.admin_channel`), never in the updater's health check,
@@ -1463,9 +1489,11 @@ fn start_bulk_patch(config: &MasterConfiguration, on_land: bool) {
 
 /// Not ACE: starts the status endpoint when `--status` or `server.status_address` names an
 /// address. Each request takes its snapshot on the world thread through `commands`. With
-/// `server.publish_portals` on, it also serves `content`'s portal table, and its places with the
-/// world's own (its overlay folder's places document), else marked as the world's own names when
-/// its era `era` names its own.
+/// `server.publish_portals` on, it also serves `content`'s portal table, places and map marks,
+/// the places the world's own (its overlay folder's places document) when it has them, else marked
+/// as the world's own names when its era `era` names its own, and the marks telling rooms apart by
+/// `dats`.
+#[allow(clippy::too_many_arguments)]
 fn start_status_endpoint(
     options: &Options,
     config: &MasterConfiguration,
@@ -1474,6 +1502,7 @@ fn start_status_endpoint(
     started: std::time::Instant,
     content: &Arc<dyn WorldDatabase>,
     era: &empyrean_common::era::EraRules,
+    dats: Arc<DatManager>,
 ) -> Option<empyrean_server::status_endpoint::StatusEndpoint> {
     use empyrean_server::status_endpoint::{self, StatusSnapshot};
     let addr = match status_endpoint::status_address(
@@ -1526,9 +1555,10 @@ fn start_status_endpoint(
                 era.id.name()
             );
         }
-        empyrean_server::portal_table::PortalTable::of_world(
+        empyrean_server::portal_table::PortalTable::of_world_with_dats(
             &config.server.world_name,
             Arc::clone(content),
+            dats,
             own,
             era,
         )
@@ -1540,7 +1570,7 @@ fn start_status_endpoint(
                 "Status endpoint: http://{}/status{}",
                 endpoint.local_addr(),
                 if publishing {
-                    ", /health, /portals and /places"
+                    ", /health, /portals, /places and /marks"
                 } else {
                     " and /health"
                 }
@@ -1552,6 +1582,35 @@ fn start_status_endpoint(
             None
         }
     }
+}
+
+/// Not ACE: `--write-places` and `--write-marks`: writes the places and the map marks of `content`,
+/// its rooms told apart by `dats`, to the files they name.
+fn write_documents(
+    options: &Options,
+    config: &MasterConfiguration,
+    content: &Arc<dyn WorldDatabase>,
+    dats: &DatManager,
+) -> ExitCode {
+    use empyrean_server::portal_table::{self, Published};
+    let rooms = portal_table::dat_rooms(dats);
+    let published = Published::of(&config.server.world_name, &**content, Some(&rooms));
+    let files = [
+        (&options.write_places, &published.documents.places, "places"),
+        (&options.write_marks, &published.marks, "map marks"),
+    ];
+    for (path, document, what) in files {
+        let Some(path) = path else { continue };
+        if let Err(e) = std::fs::write(path, document) {
+            log::error!("Unable to write {}: {e}", absolute(path).display());
+            return ExitCode::FAILURE;
+        }
+        log::info!(
+            "The world's {what} are written to {}",
+            absolute(path).display()
+        );
+    }
+    ExitCode::SUCCESS
 }
 
 /// Not ACE: starts the admin channel in the server's folder while `server.admin_channel` is on

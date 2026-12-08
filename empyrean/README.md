@@ -173,7 +173,7 @@ replaces; Empyrean's own are marked `(Empyrean only)`. The main ones:
 | `server.log_level` | `info` | `error`, `warn`, `info`, `debug` or `trace`. Anything else logs a warning and uses `info`. |
 | `server.status_address` | empty (off) | The status endpoint's `<ip>:<port>`. |
 | `server.status_public_url` | empty | Where players reach `/status` from outside. With the Dereth Network on, the world tells its hub this and its WebSocket URL. |
-| `server.publish_portals` | `false` | The status endpoint also serves `GET /portals` and `GET /places` (below). |
+| `server.publish_portals` | `false` | The status endpoint also serves `GET /portals`, `GET /places` and `GET /marks` (below). |
 | `server.interactive_console` | `true` | Read console commands from standard input. |
 | `server.admin_channel` | `true` | A console for programs on this computer, on loopback. Its address and secret are in `admin-channel.json` in the server's folder (SETUP.md, "The console"). |
 | `server.source_url` | empty (the repository the build came from) | Where players are told the source is (see [License](#license)). |
@@ -244,7 +244,7 @@ address. It has no authentication, so keep it on loopback or a private network.
  "landblocks_loaded":9,"content_hash":"1b260e4e…a8a8","corrections_digest":"v1:ab2327cb742b5d3c",
  "era":"eor","features":{"ratings":true,"consolidated_weapon_skills":true,…,"spell_research":false,
  "chess":true},"heritages":[1,2,3,4,5,6,7,8,9,10,11,12,13],"dats":{"portal":2072,"cell":982,"local":994,"highres":497,"patching":false},
- "client_versions":["1802"],"websocket_url":null,"portals":null,"places":null,
+ "client_versions":["1802"],"websocket_url":null,"portals":null,"places":null,"marks":null,
  "not_ported":{"ACE: EventManager.Initialize":1}}
 ```
 
@@ -254,8 +254,8 @@ address. It has no authentication, so keep it on loopback or a private network.
   its rules name one, else those its systems allow, else every one its data files define.
 - `dats` gives the iterations of the server's data files, which it compares a client's against,
   and whether it patches them.
-- `portals` and `places` are the paths of the portal table and the places below, on this
-  endpoint, or `null` when the world does not publish them.
+- `portals`, `places` and `marks` are the paths of the portal table, the places and the map marks
+  below, on this endpoint, or `null` when the world does not publish them.
 - `not_ported` lists each unported ACE member this process has reached, and how often.
 
 ### The portal table
@@ -351,6 +351,41 @@ place	<kind>	published	<wcid or ->	<name>	<at>	0	0	-	<to or ->
   landmarks are only what the content was read to name.
 - A client passes over a line whose first field it does not know, and a `place` of a kind it does
   not know, and reads the rest; a `place` line that does not read refuses the whole document.
+
+### The map marks
+
+With the same switch, the endpoint also answers `GET /marks` with what a map needs worked out
+across everything the world places: its houses, what each dungeon holds, where portals on the land
+lead, who takes items, its bindstones and where creatures spawn. It is read with the portal table
+(and the cell dat), and is `404` with the switch off and `503` until it is ready. The same code
+(`dereth-world-places`) can build it from any world database.
+
+```
+dereth-marks-store	1
+world	<world name>
+mark	<kind>	<name>	<at>	<detail or ->
+```
+
+- The kinds, in the order they are listed: `cottage`, `villa`, `mansion` (each house's slumlord),
+  `lifestone`, `dungeon` (a portal on the land into a dungeon, its detail what the dungeon holds),
+  `portal` (a portal on the land to elsewhere on the land), `drop` (where such a portal leads),
+  `meeting_hall`, `apartments`, `vendor`, `npc` (a creature that cannot be attacked and has
+  something to say), `collector` (one that also refuses items), `bindstone`, `spawn` (neighbouring
+  landblocks whose encounters come mostly from one spawner, its detail the levels and commonest
+  creatures) and `camp` (the creatures and spawners placed outdoors in one landblock). Towns and
+  landmarks are in the places.
+- What stands in a dungeon is not marked; its entrances' detail sums it up. A room the outside can
+  be seen from (the cell dat's `SeenOutside`) is a building's, and what stands in it is marked.
+- `at` is the outdoor position of the mark's spot, to a hundredth of the game's coordinates, at
+  height 0. The detail is sentences, joined by an escaped line feed (`\n`). Names and details are
+  written as the places write names.
+- Within a kind, marks are in name order, then by spot.
+- `GET /places?version=2` answers the places as version 2 of their document, the `mark` lines
+  after the `place` lines, as it did before the marks had their own document. There, and only
+  there, the towns and landmarks on the land come first as `town` and `landmark` marks, for the
+  readers that drew them so; this goes once they read `/marks`.
+- `empyrean-server --write-places <file>` and `--write-marks <file>` write the places and the marks
+  of the configured world to files and exit, without starting the world.
 
 ## License
 

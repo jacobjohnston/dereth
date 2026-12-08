@@ -18,7 +18,9 @@ use std::fmt;
 use std::io::BufRead;
 use std::sync::Arc;
 
-use crate::content::{GameEvent, Landmark, Placement, Sending, Spawn, Spot, Weenie, WorldContent};
+use crate::content::{
+    Encounter, GameEvent, Landmark, Placement, Sending, Spawn, Spot, Weenie, WorldContent,
+};
 
 /// Why a dump could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,7 +35,7 @@ impl fmt::Display for SqlError {
 impl std::error::Error for SqlError {}
 
 /// The tables read.
-const TABLES: [&str; 13] = [
+const TABLES: [&str; 15] = [
     "weenie",
     "weenie_properties_d_i_d",
     "weenie_properties_int",
@@ -42,11 +44,13 @@ const TABLES: [&str; 13] = [
     "weenie_properties_string",
     "weenie_properties_position",
     "weenie_properties_generator",
+    "weenie_properties_emote",
     "landblock_instance",
     "landblock_instance_link",
     "event",
     "points_of_interest",
     "spell",
+    "encounter",
 ];
 
 /// Reads the world database dumped in `input`.
@@ -182,6 +186,7 @@ struct Reader {
     events: Vec<GameEvent>,
     landmarks: Vec<Landmark>,
     sendings: Vec<Sending>,
+    encounters: Vec<Encounter>,
 }
 
 impl Reader {
@@ -328,6 +333,11 @@ impl Reader {
                     w.spawns.push(spawn);
                 }
             }
+            "weenie_properties_emote" => {
+                if let (Some(w), Some(category)) = (self.weenie_mut(row), row.u32("category")) {
+                    w.emotes.push(category);
+                }
+            }
             "landblock_instance" => {
                 if let (Some(guid), Some(wcid), Some(at)) =
                     (row.u32("guid"), row.u32("weenie_Class_Id"), row.spot())
@@ -373,6 +383,13 @@ impl Reader {
                     self.sendings.push(Sending { spell, name, to });
                 }
             }
+            "encounter" => {
+                if let (Some(landblock), Some(wcid)) =
+                    (row.u32("landblock"), row.u32("weenie_Class_Id"))
+                {
+                    self.encounters.push(Encounter { landblock, wcid });
+                }
+            }
             _ => {}
         }
     }
@@ -403,6 +420,7 @@ impl Reader {
             events: self.events,
             landmarks: self.landmarks,
             sendings: self.sendings,
+            encounters: self.encounters,
         })
     }
 }
@@ -800,6 +818,33 @@ UPDATE `weenie` SET `type` = 1;\n";
         assert_eq!(p[0].at.origin, [-15.0, 0.0, 0.0]);
         assert_eq!((p[1].guid, p[1].at.cell), (2, 0xA9B4_0021));
         assert_eq!(p[1].at.origin, [84.0, 7.5, 94.005]);
+    }
+
+    #[test]
+    fn a_dump_reads_its_weenies_emotes_and_its_encounters() {
+        let dump = "CREATE TABLE `weenie` (`class_Id` int, `class_Name` text, `type` int);\n\
+CREATE TABLE `weenie_properties_emote` (`id` int, `object_Id` int, `category` int, `probability` float, `quest` text);\n\
+CREATE TABLE `encounter` (`id` int, `landblock` int, `weenie_Class_Id` int, `cell_X` int, `cell_Y` int, `last_Modified` datetime);\n\
+CREATE TABLE `landblock_instance` (`guid` int, `weenie_Class_Id` int, `obj_Cell_Id` int, `origin_X` float, `origin_Y` float, `origin_Z` float);\n\
+INSERT INTO `weenie` VALUES (7,'collector',10);\n\
+INSERT INTO `weenie_properties_emote` VALUES (1,7,1,1,NULL),(2,7,7,0.5,'q'),(3,8,1,1,NULL);\n\
+INSERT INTO `encounter` VALUES (1,4112,13,2,3,'2005-02-09'),(2,4113,13,0,0,'2005-02-09');\n\
+INSERT INTO `landblock_instance` VALUES (1,7,2847146017,84,7.5,94);\n";
+        let world = read_str(dump).expect("reads");
+        assert_eq!(world.weenie(7).expect("the collector").emotes, [1, 7]);
+        assert_eq!(
+            world.encounters(),
+            [
+                crate::content::Encounter {
+                    landblock: 0x1010,
+                    wcid: 13
+                },
+                crate::content::Encounter {
+                    landblock: 0x1011,
+                    wcid: 13
+                },
+            ]
+        );
     }
 
     #[test]

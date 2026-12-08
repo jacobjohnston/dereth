@@ -1,10 +1,10 @@
 //! Divergence: V458
 //! The places a launcher builds for a world from the public database of the world's era: the
-//! server publishes the same documents of the same content, byte for byte; each era's database
-//! gives its own portals, what they ask and its towns at their drop points; an Infiltration
-//! world's server publishes its era's towns as the world's own names, and an end-of-retail world's
-//! does not; and where each era's database is fetched from is where the server's import tool
-//! fetches it.
+//! server publishes the same documents and map marks of the same content, byte for byte; each
+//! era's database gives its own portals, what they ask and its towns at their drop points; an
+//! Infiltration world's server publishes its era's towns as the world's own names, and an
+//! end-of-retail world's does not; and where each era's database is fetched from is where the
+//! server's import tool fetches it.
 //! Fixture: ACE's world-database dump and the `world.pack` built from it (`EMPYREAN_WORLD_SQL`,
 //! `EMPYREAN_TEST_WORLD_PACK`), the Infiltration world's pack (`EMPYREAN_TEST_INFILTRATION_PACK`),
 //! the February 2005 dump and the Launch world's SQL in the per-user
@@ -15,7 +15,7 @@ use std::path::PathBuf;
 
 use dereth_navigation::{PlaceKind, PlaceStore, PortalStore, Requirement, Traveller};
 use dereth_world_places::eras::{self, EraDatabase};
-use dereth_world_places::{sql, Source, WorldContent, WorldPlaces};
+use dereth_world_places::{marks, sql, Source, WorldContent, WorldPlaces};
 use empyrean_common::world_release;
 use empyrean_content::WorldDatabase;
 use empyrean_server::portal_table;
@@ -100,14 +100,19 @@ fn the_server_publishes_what_a_launcher_builds_from_the_same_database() {
     let pack: &dyn WorldDatabase = &pack;
     let sql_path = empyrean_common::test_paths::world_sql();
     let started = std::time::Instant::now();
-    let built = WorldPlaces::of(&read(&sql_path)).documents("Dereth", Source::Published);
+    let dump = read(&sql_path);
+    let places = WorldPlaces::of(&dump);
+    let built = places.documents("Dereth", Source::Published);
+    let built_marks = marks::document("Dereth", &marks::marks(&dump, &places, None));
     eprintln!("read and built from the dump in {:?}", started.elapsed());
     let started = std::time::Instant::now();
     let served = portal_table::documents("Dereth", pack);
+    let served_marks = portal_table::marks_document("Dereth", pack, None);
     eprintln!("built from the pack in {:?}", started.elapsed());
     for (what, a, b) in [
         ("portal table", &served.portals, &built.portals),
         ("places", &served.places, &built.places),
+        ("map marks", &served_marks, &built_marks),
     ] {
         if a != b {
             let first = a.lines().zip(b.lines()).position(|(x, y)| x != y);
@@ -121,9 +126,10 @@ fn the_server_publishes_what_a_launcher_builds_from_the_same_database() {
         }
     }
     eprintln!(
-        "identical: {} and {} bytes",
+        "identical: {}, {} and {} bytes",
         served.portals.len(),
-        served.places.len()
+        served.places.len(),
+        served_marks.len()
     );
 }
 

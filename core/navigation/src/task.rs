@@ -43,6 +43,8 @@ pub struct Task {
     corridor: bool,
     /// Whether the route goes the whole way: false once it aims at a window's edge.
     whole: bool,
+    /// Whether the tiles of an end its window missed were built again.
+    retiled: bool,
     phase: Phase,
 }
 
@@ -136,6 +138,7 @@ impl Task {
             snap,
             corridor,
             whole: true,
+            retiled: false,
             phase: Phase::Locate,
         }
     }
@@ -444,7 +447,23 @@ impl<S: NavSource> NavWorld<S> {
                             if region.ground.as_ref().is_none_or(|g| g.land_count() == 0) {
                                 return Some(Self::failed(task, NoPath::NoCell(task.from.cell)));
                             }
+                            let missed: Vec<CellId> = [task.from, task.to]
+                                .iter()
+                                .filter(|p| !region.covers(p))
+                                .map(|p| p.cell)
+                                .collect();
                             self.insert(region);
+                            // A tile built before its building's cells were in the source lacks
+                            // them: built again once, else the same window comes back forever.
+                            if let Some(&cell) = missed.first() {
+                                if task.retiled {
+                                    return Some(Self::failed(task, NoPath::NoCell(cell)));
+                                }
+                                task.retiled = true;
+                                for c in missed {
+                                    self.build_tile_again(block_xy(c.0 >> 16));
+                                }
+                            }
                         }
                     },
                     Err(NoPath::TooFar) if task.corridor && task.whole => {

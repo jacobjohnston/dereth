@@ -488,6 +488,14 @@ impl<S: NavSource> NavWorld<S> {
             .retain(|r| r.blocks.as_ref().is_none_or(|b| !b.contains(&block)));
     }
 
+    /// Let go of tile `block`, held or stored, to be built again from the source.
+    pub(crate) fn build_tile_again(&mut self, block: (i32, i32)) {
+        self.forget_tile(block);
+        if let (Some(store), Some(id)) = (self.tile_store.as_ref(), block_id(block.0, block.1)) {
+            store.forget(&tile_key(id.0));
+        }
+    }
+
     fn touch_tile(&mut self, block: (i32, i32)) {
         if self.tile_order.back() != Some(&block) {
             self.tile_order.retain(|&b| b != block);

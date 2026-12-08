@@ -13,6 +13,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 ([`RELEASING.md`](RELEASING.md)).
 
 ## Unreleased
+- Worlds that publish their places also publish map marks at `/marks`: houses, dungeons and what they hold, and where creatures spawn.
 
 ## 0.6.3 (2026-12-24)
 

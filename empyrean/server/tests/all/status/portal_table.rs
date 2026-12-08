@@ -191,7 +191,7 @@ fn the_portal_table_is_built_off_the_endpoint_and_answered_as_not_ready_until_it
     let (release, gate) = std::sync::mpsc::channel::<()>();
     let table = PortalTable::building(move || {
         let _ = gate.recv_timeout(std::time::Duration::from_secs(5));
-        portal_table::documents("Test\tWorld \\ One", &world())
+        portal_table::Published::of("Test\tWorld \\ One", &world(), None)
     });
     // While it is being built, the endpoint answers without waiting for it: the table is not
     // ready, and the other paths are as ever.
@@ -383,12 +383,13 @@ fn the_places_are_served_and_the_status_document_names_both_documents() {
             websocket_url: None,
             portals: None,
             places: None,
+            marks: None,
             not_ported: Vec::new(),
         })
     };
     let off = text(&respond_with_portals("GET /status HTTP/1.1", status, None));
     assert!(
-        off.contains("\"portals\":null,\"places\":null"),
+        off.contains("\"portals\":null,\"places\":null,\"marks\":null"),
         "nothing named while off: {off}"
     );
     assert!(text(&respond("GET /places HTTP/1.1", snapshot)).starts_with("HTTP/1.0 404 "));
@@ -401,7 +402,7 @@ fn the_places_are_served_and_the_status_document_names_both_documents() {
         Some(&table),
     ));
     assert!(
-        on.contains("\"portals\":\"/portals\",\"places\":\"/places\""),
+        on.contains("\"portals\":\"/portals\",\"places\":\"/places\",\"marks\":\"/marks\""),
         "{on}"
     );
     let r = text(&respond_with_portals(

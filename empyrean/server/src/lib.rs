@@ -36,4 +36,5 @@ pub mod portal_table;
 pub mod status_endpoint;
 pub mod update;
 pub mod websocket;
+pub mod weenie_list;
 pub mod world_pack;

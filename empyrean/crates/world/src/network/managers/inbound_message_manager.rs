@@ -108,6 +108,12 @@ pub static EMPYREAN_MESSAGE_HANDLERS: &[MessageHandlerInfo] = &[
         handler: crate::network::handlers::ddd_handler::world_list_query,
         attribute: GameMessageAttribute::new(0xF7F4, SessionState::WorldConnected),
     },
+    // An older Pyreal's extensions handshake, before Py (until the release after 0x59500000's).
+    MessageHandlerInfo {
+        name: "Dereth_Extensions",
+        handler: crate::py::old_handshake,
+        attribute: GameMessageAttribute::new(0xF7F8, SessionState::AuthConnected),
+    },
 ];
 
 /// The row of [`EMPYREAN_MESSAGE_HANDLERS`] for `opcode` in `state`: a message a session may send
@@ -193,6 +199,12 @@ pub fn initialize() {}
 // ACE: InboundMessageManager.HandleClientMessage
 pub fn handle_client_message(w: &mut World, message: ClientMessage, session: SessionId) {
     let opcode = message.opcode;
+
+    // Not ACE: a Py message is routed by its sub-opcode, each at its own session state.
+    if opcode == crate::network::game_messages::game_message_opcode::GameMessageOpcode::Py.0 {
+        crate::py::receive(w, message, session);
+        return;
+    }
 
     if let Some(message_handler_info) = message_handler(opcode).copied() {
         let state = w.sessions.get(session).map(|s| s.state);

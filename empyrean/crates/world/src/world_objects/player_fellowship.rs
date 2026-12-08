@@ -236,6 +236,20 @@ pub fn fellowship_dismiss_player(w: &mut World, this: ObjectGuid, dismiss_guid: 
 pub fn fellowship_recruit(w: &mut World, this: ObjectGuid, new_player: Option<ObjectGuid>) {
     let Some(new_player) = new_player else { return };
 
+    // Not ACE: an AI Player joins a real player's fellowship when it is free to.
+    if crate::ai_players::is_ai_player(w, new_player.full())
+        && !crate::ai_players::fellows::will_join(w, this, new_player)
+    {
+        let text = format!("{} is busy.", name(w, new_player));
+        send(
+            w,
+            this,
+            game_message_system_chat(&text, ChatMessageType::Broadcast),
+        );
+        player_networking::send_weenie_error(w, this, WeenieError::None);
+        return;
+    }
+
     // An Olthoi player cannot join a fellowship
     if is_olthoi_player(w, new_player) {
         send(
@@ -247,11 +261,13 @@ pub fn fellowship_recruit(w: &mut World, this: ObjectGuid, new_player: Option<Ob
         return;
     }
 
-    if player_character::get_character_option(
-        w,
-        new_player,
-        empyrean_entity::enums::CharacterOption::IgnoreFellowshipRequests,
-    ) {
+    if !crate::ai_players::is_ai_player(w, new_player.full())
+        && player_character::get_character_option(
+            w,
+            new_player,
+            empyrean_entity::enums::CharacterOption::IgnoreFellowshipRequests,
+        )
+    {
         let text = format!(
             "{} is not accepting fellowship requests.",
             name(w, new_player)

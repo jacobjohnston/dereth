@@ -137,9 +137,11 @@ pub fn monster_tick(w: &mut World, this: ObjectGuid, current_unix_time: f64) {
     if let Some(creature_target) = creature_target {
         let target_dead =
             monster_combat::is_dead(w.objects.get(creature_target).expect("resolved"));
+        // Not ACE's: an AI Player just come into the world is dropped as a target.
         if target_dead
             || (!combat_pet
                 && !crate::world_objects::world_object::is_visible_target(w, this, creature_target))
+            || crate::ai_players::untouchable(w, creature_target.full())
         {
             dispatch::find_next_target::find_next_target(w, this);
             return;

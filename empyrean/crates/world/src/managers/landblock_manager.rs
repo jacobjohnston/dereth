@@ -778,9 +778,15 @@ fn unload_landblocks(w: &mut World) {
         // not yet run there, would have kept it awake (a teleport into an idle place just before
         // its unload). A neighbour is kept as the player's heartbeat keeps it, by setting the
         // player's landblock active, which wakes the landblocks around it.
+        // Not ACE: one holding only Advocates standing still stays loaded but dormant, and keeps
+        // no neighbour.
         if loaded {
             if landblock::holds_player(w, landblock) {
-                landblock::set_active(w, landblock, false);
+                if landblock::holds_waking_player(w, landblock) {
+                    landblock::set_active(w, landblock, false);
+                } else {
+                    landblock::keep_loaded(w, landblock);
+                }
                 continue;
             }
             if let Some(holder) = neighbour_holding_player(w, landblock) {
@@ -851,8 +857,8 @@ fn unload_landblocks(w: &mut World) {
     }
 }
 
-/// Not ACE's (V532): a loaded outdoor landblock next to `landblock` that holds a player, whose
-/// heartbeat keeps the landblocks around it awake.
+/// Not ACE's (V532): a loaded outdoor landblock next to `landblock` that holds a player (not only
+/// Advocates standing still), whose heartbeat keeps the landblocks around it awake.
 fn neighbour_holding_player(w: &mut World, landblock: LandblockId) -> Option<LandblockId> {
     w.landblock_manager.landblocks.get(landblock)?;
     let is_dungeon = w
@@ -862,7 +868,9 @@ fn neighbour_holding_player(w: &mut World, landblock: LandblockId) -> Option<Lan
         .is_dungeon();
     let around = adjacents_among_loaded(w, &adjacent_ids_of(landblock, is_dungeon));
     around.into_iter().find(|&a| {
-        !w.landblock_manager.landblocks.expect_mut(a).is_dungeon() && landblock::holds_player(w, a)
+        !w.landblock_manager.landblocks.expect_mut(a).is_dungeon()
+            && landblock::holds_player(w, a)
+            && landblock::holds_waking_player(w, a)
     })
 }
 

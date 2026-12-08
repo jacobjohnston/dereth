@@ -127,6 +127,8 @@ pub fn after_shutdown(auto: Option<&AutoUpdate>, cause: StopCause) -> Option<Exi
     })?;
     let args = running::passed_on(std::env::args_os().skip(1));
     HANDED_OVER.store(true, Ordering::SeqCst);
+    // The new server appends to the same log files.
+    crate::program::close_logs();
     Some(handover::relaunch(&exe, &args, forward_console()))
 }
 

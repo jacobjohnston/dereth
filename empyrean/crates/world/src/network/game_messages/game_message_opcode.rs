@@ -108,4 +108,7 @@ impl GameMessageOpcode {
     pub const DDD_DataPart: Self = Self(0xF7F3);
     /// Not ACE (V-world-lists): the answer to a client's question about the world's lists.
     pub const WorldListAnswer: Self = Self(0xF7F5);
+    /// Not ACE: every message only Pyreal and Empyrean read, told apart by a 16-bit sub-opcode
+    /// (`dereth_protocol::extensions`).
+    pub const Py: Self = Self(0x5950_0000);
 }

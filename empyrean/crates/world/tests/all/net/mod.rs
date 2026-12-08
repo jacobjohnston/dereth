@@ -7,6 +7,7 @@ pub(crate) mod dat_overlay;
 pub(crate) mod ddd;
 pub(crate) mod dispatch;
 pub(crate) mod era_motion_wire;
+pub(crate) mod extensions;
 pub(crate) mod messages;
 pub(crate) mod protocol_identity;
 #[cfg(feature = "real-content")]

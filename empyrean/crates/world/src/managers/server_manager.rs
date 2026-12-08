@@ -222,6 +222,9 @@ fn shutdown_server_steps(w: &mut World, t: &mut ShutdownThread) -> bool {
                     Action::delegate(|w: &mut World| {
                         log::debug!("Logging off all players...");
 
+                        // Not ACE: AI Players are saved and gone at once.
+                        crate::ai_players::shut_down(w);
+
                         // logout each player
                         for player in player_manager::get_all_online(w) {
                             if let Some(session) = player_manager::player_session(w, player) {

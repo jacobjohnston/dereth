@@ -518,7 +518,7 @@ pub fn sentinel_buff_players(
 }
 
 // ACE: Player.CreateEnchantmentSilent
-fn create_enchantment_silent(w: &mut World, this: ObjectGuid, spell: &Spell, target: ObjectGuid) {
+pub fn create_enchantment_silent(w: &mut World, this: ObjectGuid, spell: &Spell, target: ObjectGuid) {
     let add_result = emc::add(w, target, spell, Some(this), None, false, false);
 
     if obj(w, target).is_player() {

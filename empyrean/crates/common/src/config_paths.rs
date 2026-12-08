@@ -1,6 +1,7 @@
 //! Not ACE: how a path written in `empyrean.toml` becomes a file on disk. One rule for every
 //! path-valued key (`dat_files_directory`, `world_pack_path`,
-//! `world_overlay_path`, `world_base_sql`, `world_base_patches`, `shard_db_path`, `auth_db_path`):
+//! `world_overlay_path`, `world_base_sql`, `world_base_patches`, `shard_db_path`, `auth_db_path`,
+//! `art_pack_path`):
 //!
 //! 1. a leading `~` (alone, or followed by `/` or `\`) is the home directory; `~user/...` is kept
 //!    as written. Without a home directory the path is kept as written and a warning is logged;

@@ -87,7 +87,8 @@ path = "tests/all/main.rs"
 # `module_inception` allowed: ACE folders often contain a file of the same name, e.g.
 # Entity/Chess/Chess.cs, and the mirror is deliberate).
 [lints.rust]
-unsafe_code = "forbid"
+# Denied, not forbidden: `free_memory` alone allows it, for the allocator's release call.
+unsafe_code = "deny"
 missing_debug_implementations = "warn"
 
 [lints.clippy]

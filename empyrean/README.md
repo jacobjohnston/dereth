@@ -229,6 +229,14 @@ through the world's collision, as retail's did, and sends a player whose report 
 of themselves every half second, as retail did. Turning `player_server_movement` off gives ACE's
 behavior: only player killers move on the server, and nobody is moved back.
 
+`idle_world_slowdown` (default **on**, V600): with no one on (no client connected, even at
+character select, and no player in the world but AI Players), the game world updates 10 times a
+second after 2 minutes and once a second after 5, instead of ACE's 60. Every landblock, monster,
+generator and timer slows with it. A server starting with no one on begins at once a second. The next client to connect brings back 60 at once. The loop
+still reads the network every 10 ms, so a login is answered as quickly as before. At once a second, and every 5 minutes while it lasts, it lets go of what it can read again when
+asked: the cached weenies and landblock layouts, and the cell records, encounters and terrain of
+landblocks that are not loaded. Then the server hands the memory it freed back to the system.
+
 ## Status endpoint
 
 ACE has none. It's for monitoring, and off unless `--status` or `server.status_address` names an

@@ -14,6 +14,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 
 ## Unreleased
 - The messages only Pyreal reads (AI fellows, Advocate waypoints and journal notes) now share one message type with a version, so a world can tell an older Pyreal to update.
+- With no one on, the world updates 10 times a second after 2 minutes and once a second after 5, so an empty server uses far less CPU. At once a second it also lets go of cached data it can read again, and hands the memory it freed back to the system. A server starting with no one on begins at once a second. The `idle_world_slowdown` server property turns it off.
 
 ## 0.4.2 (2026-12-03)
 - New Dereth servers take any land of the world's format, not one exact build.

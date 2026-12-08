@@ -141,9 +141,10 @@ pub fn tier_for_level(w: &World, level: u32) -> u32 {
     let medians = known.entry(w.era.id).or_insert_with(|| {
         let deaths = w.content.get_all_treasure_death();
         let mut creatures = Vec::new();
-        for weenie in w.content.get_all_weenies() {
+        // Read past the weenie cache, which a whole read fills with every weenie.
+        w.content.for_each_weenie(&mut |weenie| {
             if weenie.r#type != WeenieType::Creature.0.cast_signed() {
-                continue;
+                return;
             }
             let Some(level) = weenie
                 .weenie_properties_int
@@ -151,7 +152,7 @@ pub fn tier_for_level(w: &World, level: u32) -> u32 {
                 .find(|p| p.r#type == PropertyInt::Level.0)
                 .and_then(|p| u32::try_from(p.value).ok())
             else {
-                continue;
+                return;
             };
             for d in weenie
                 .weenie_properties_did
@@ -165,7 +166,7 @@ pub fn tier_for_level(w: &World, level: u32) -> u32 {
                     creatures.push((level, tier));
                 }
             }
-        }
+        });
         rule::level_medians(creatures)
     });
     rule::tier_for_level(medians, level)

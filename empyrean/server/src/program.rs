@@ -160,8 +160,10 @@ pub fn main(options: &Options) -> ExitCode {
         return write_config(options, path);
     }
 
+    // Not ACE: with the frames of our own code that led there, so a caught panic can be traced.
     std::panic::set_hook(Box::new(|info| {
-        current_domain_unhandled_exception(&info.to_string())
+        let trace = std::backtrace::Backtrace::force_capture().to_string();
+        current_domain_unhandled_exception(&format!("{info}\n{}", our_frames(&trace)))
     }));
 
     // DIVERGE: the start-up and abort lines name Empyrean where ACE's name ACEmulator (brand).
@@ -806,6 +808,26 @@ fn report_ready(commands: &Sender<WorldCommand>, report: &std::path::Path) {
 
 // ACE: Program.CurrentDomain_UnhandledException
 /// The panic hook: an unhandled panic is logged (a caught one, too, before its catch logs it).
+/// Not ACE: the frames of a backtrace in Empyrean's and Dereth's own crates (at most 24), past the
+/// panic machinery, one per line.
+fn our_frames(trace: &str) -> String {
+    trace
+        .lines()
+        .map(str::trim)
+        .filter(|l| {
+            l.split_once(": ")
+                .is_some_and(|(n, _)| n.parse::<u32>().is_ok())
+        })
+        .filter_map(|l| l.split_once(": ").map(|(_, f)| f))
+        .filter(|f| {
+            (f.starts_with("empyrean") || f.starts_with("dereth")) && !f.contains("program::run")
+        })
+        .take(24)
+        .map(|f| format!("    at {f}"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn current_domain_unhandled_exception(exception_object: &str) {
     log::error!("{exception_object}");
 }
@@ -1690,5 +1712,19 @@ fn apply_log_level(value: &str) {
                 "Configuration: server.log_level = \"{value}\" is not one of error, warn, info, debug, trace: logging at info"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::our_frames;
+
+    #[test]
+    fn a_panic_names_the_frames_of_our_own_crates() {
+        let trace = "   0: std::backtrace::Backtrace::force_capture\n   1: empyrean_server::program::run::{{closure}}\n   2: std::panicking::begin_panic_handler\n   3: empyrean_world::world_objects::world_object::object\n             at ./src/world_object.rs:1736:28\n   4: empyrean_world::world_objects::player_death::player_die\n   5: core::ops::function::FnOnce::call_once";
+        assert_eq!(
+            our_frames(trace),
+            "    at empyrean_world::world_objects::world_object::object\n    at empyrean_world::world_objects::player_death::player_die"
+        );
     }
 }

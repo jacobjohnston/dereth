@@ -119,6 +119,12 @@ publish_portals = false
 # status_address.
 publish_weenies = false
 
+# default: "" (Empyrean only)
+# An art pack the status endpoint serves as GET /art-pack, for clients that draw one
+# over their own (Pyreal); the status document names its size and SHA-256. Retail and
+# Dereth clients never ask for it. Empty serves none; it needs status_address.
+art_pack_path = ""
+
 # default: true (Empyrean only)
 # Read console commands from standard input. Set it false when the server runs as a
 # service or in a container with no terminal.

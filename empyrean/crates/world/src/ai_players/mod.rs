@@ -1200,26 +1200,24 @@ fn ammo_class(w: &mut World, ammo_type: i32) -> Option<u32> {
     if let Some(known) = w.ai_players.ammo.get(&ammo_type) {
         return *known;
     }
-    let found = w
-        .content
-        .get_all_weenies()
-        .into_iter()
-        .filter(|g| g.r#type == WeenieType::Ammunition.0.cast_signed())
-        .filter(|g| {
-            g.weenie_properties_int
+    // Read past the weenie cache, which a whole read fills with every weenie.
+    let mut best: Option<(i32, u32)> = None;
+    w.content.for_each_weenie(&mut |g| {
+        let ints = &g.weenie_properties_int;
+        if g.r#type != WeenieType::Ammunition.0.cast_signed()
+            || !ints
                 .iter()
                 .any(|i| i.r#type == PropertyInt::AmmoType.0 && i.value == ammo_type)
-        })
-        .map(|g| {
-            let value = g
-                .weenie_properties_int
-                .iter()
-                .find(|i| i.r#type == PropertyInt::Value.0)
-                .map_or(i32::MAX, |i| i.value);
-            (value, g.class_id)
-        })
-        .min()
-        .map(|(_, class)| class);
+        {
+            return;
+        }
+        let value = ints
+            .iter()
+            .find(|i| i.r#type == PropertyInt::Value.0)
+            .map_or(i32::MAX, |i| i.value);
+        best = Some(best.map_or((value, g.class_id), |b| b.min((value, g.class_id))));
+    });
+    let found = best.map(|(_, class)| class);
     w.ai_players.ammo.insert(ammo_type, found);
     found
 }

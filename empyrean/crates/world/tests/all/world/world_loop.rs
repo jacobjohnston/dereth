@@ -187,6 +187,70 @@ fn update_game_world_runs_sixty_times_a_second() {
     assert!(tick(&mut w, &clock).game_world_updated);
 }
 
+/// The game world's updates in one second of 1 ms ticks.
+fn updates_in_a_second(w: &mut World, clock: &VirtualClock) -> usize {
+    let mut n = 0;
+    for _ in 0..1000 {
+        if tick(w, clock).game_world_updated {
+            n += 1;
+        }
+        pass(w, clock, Duration::from_millis(1));
+    }
+    n
+}
+
+/// Ticks every 10 ms, as the loop sleeps with no one on, until `secs` of virtual time pass.
+fn idle_for(w: &mut World, clock: &VirtualClock, secs: u64) {
+    for _ in 0..secs * 100 {
+        tick(w, clock);
+        pass(w, clock, Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn an_empty_world_updates_ten_times_a_second_after_two_minutes_and_once_after_five() {
+    let clock = VirtualClock::default();
+    let mut w = world_on(&clock);
+    assert_eq!(updates_in_a_second(&mut w, &clock), 60);
+    idle_for(&mut w, &clock, 119);
+    assert_eq!(updates_in_a_second(&mut w, &clock), 10, "from 2 minutes");
+    assert_eq!(w.world_manager.game_world_rate, 10);
+    idle_for(&mut w, &clock, 179);
+    assert_eq!(updates_in_a_second(&mut w, &clock), 1, "from 5 minutes");
+    assert_eq!(updates_in_a_second(&mut w, &clock), 1);
+    assert_eq!(wm::idle_game_world_rate(119.9), 60);
+    assert_eq!(wm::idle_game_world_rate(299.9), 10);
+}
+
+#[test]
+fn an_empty_world_at_once_a_second_releases_its_caches_then_every_five_minutes() {
+    let clock = VirtualClock::default();
+    let mut w = world_on(&clock);
+    idle_for(&mut w, &clock, 301);
+    let first = w.world_manager.last_idle_release;
+    assert!(
+        first >= 300.0,
+        "released on reaching once a second: {first}"
+    );
+    idle_for(&mut w, &clock, 299);
+    assert_eq!(w.world_manager.last_idle_release, first);
+    idle_for(&mut w, &clock, 2);
+    assert!(
+        w.world_manager.last_idle_release >= first + 300.0,
+        "and 5 minutes later"
+    );
+}
+
+#[test]
+fn with_idle_world_slowdown_off_an_empty_world_keeps_sixty_updates_a_second() {
+    let clock = VirtualClock::default();
+    let mut w = world_on(&clock);
+    empyrean_world::managers::property_manager::modify_bool(&w, "idle_world_slowdown", false);
+    idle_for(&mut w, &clock, 301);
+    assert_eq!(updates_in_a_second(&mut w, &clock), 60);
+    assert_eq!(w.world_manager.empty_since, None);
+}
+
 /// A host whose `Thread.Sleep` moves the virtual clock, and which stops the loop after `limit`
 /// iterations.
 struct Host<'a> {

@@ -444,3 +444,50 @@ fn the_shared_world_data_types_are_send_and_sync() {
     send_sync::<DatLandSource>();
     send_sync::<SetupGeometryCache>();
 }
+
+/// The terrain built for a block that is not loaded is released, and built again when asked; a
+/// loaded block keeps its own.
+#[test]
+fn terrain_of_a_block_that_is_not_loaded_is_released_and_built_again() {
+    let land = DatLandSource::new(dats()).expect("a land source");
+    let (loaded, other) = (
+        dereth_primitives::LandblockId(0xA9B4),
+        dereth_primitives::LandblockId(0xAAB4),
+    );
+    assert!(land.load_landblock(loaded));
+    assert!(land.landblock(other).is_some());
+    assert_eq!(land.release_unloaded_terrain(), 1);
+    assert_eq!(
+        land.release_unloaded_terrain(),
+        0,
+        "the loaded block keeps its terrain"
+    );
+    assert!(land.landblock(other).is_some(), "built again");
+    assert!(land.landblock_resident(loaded));
+}
+
+/// Cached objects can be dropped by id, and are read again when asked.
+#[test]
+fn cached_cell_records_of_one_landblock_are_released_and_read_again() {
+    // Its own files, so no other test's reads change the counts.
+    let source = RealDats::open(&client_dir()).expect("the retail dats");
+    let dats = DatManager::initialize(Arc::new(source)).expect("the retail dats initialize");
+    let cell = dats.cell_dat();
+    let terrain = |block: u32| (block << 16) | 0xFFFF;
+    let info = |block: u32| (block << 16) | 0xFFFE;
+    for block in [0xA9B4u32, 0xAAB4] {
+        assert!(cell.read_from_dat::<LandblockInfo>(info(block)).is_some());
+        assert!(cell
+            .read_from_dat::<empyrean_dat::file_types::CellLandblock>(terrain(block))
+            .is_some());
+    }
+    let before = cell.file_cache_count();
+    let released = cell.release_cached(|id| id >> 16 == 0xA9B4);
+    assert!(released >= 2, "{released}");
+    assert_eq!(cell.file_cache_count(), before - released);
+    assert_eq!(cell.file_cache_count(), 2, "only the kept landblock's two");
+    assert!(
+        cell.read_from_dat::<LandblockInfo>(info(0xAAB4)).is_some(),
+        "read again"
+    );
+}

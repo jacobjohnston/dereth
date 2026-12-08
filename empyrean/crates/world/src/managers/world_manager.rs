@@ -114,6 +114,14 @@ pub struct WorldManagerState {
     /// Not ACE (V525): one object's heartbeat, monster tick, generator pass or player tick that
     /// panicked, caught around that object alone.
     pub object_tick_exceptions: u64,
+    /// Not ACE (V600): since when no one has been on, on the monotonic clock.
+    pub empty_since: Option<f64>,
+    /// Not ACE (V600): when [`update_game_world`] last ran, on the monotonic clock.
+    pub last_game_world_update: f64,
+    /// Not ACE (V600): the game world's updates a second; 0 before the first.
+    pub game_world_rate: u32,
+    /// Not ACE (V600): when [`release_idle_memory`] last ran, on the monotonic clock.
+    pub last_idle_release: f64,
 }
 
 /// What one iteration of the loop reports to [`update_world`], which decides the sleep from it.
@@ -999,6 +1007,21 @@ pub fn update_game_world(w: &mut World) -> bool {
         return false;
     }
 
+    // DIVERGE: V600, the world updates less often while no one is on.
+    let monotonic = w.now.monotonic.as_secs_f64();
+    let rate = game_world_rate(w, monotonic);
+    if rate < GAME_WORLD_RATE
+        && monotonic - w.world_manager.last_game_world_update < 1.0 / f64::from(rate)
+    {
+        return false;
+    }
+    w.world_manager.last_game_world_update = monotonic;
+
+    let limiter = w
+        .world_manager
+        .update_game_world_rate_limiter
+        .as_mut()
+        .expect("made above");
     limiter.register_event(&clock);
 
     perf::restart_cumulative_events(w);
@@ -1013,6 +1036,98 @@ pub fn update_game_world(w: &mut World) -> bool {
     perf::register_cumulative_events(w);
 
     true
+}
+
+/// `UpdateGameWorld`'s rate: 60 a second.
+pub const GAME_WORLD_RATE: u32 = 60;
+
+/// Not ACE (V600): the game world's updates a second after `empty` seconds with no one on: 60,
+/// 10 from 2 minutes and 1 from 5.
+#[must_use]
+pub fn idle_game_world_rate(empty: f64) -> u32 {
+    if empty >= 300.0 {
+        1
+    } else if empty >= 120.0 {
+        10
+    } else {
+        GAME_WORLD_RATE
+    }
+}
+
+/// Not ACE (V600): whether anyone is on: a client connected, at character select or further, or
+/// a player in the world who is not an AI Player.
+#[must_use]
+pub fn anyone_on(w: &World) -> bool {
+    w.net.sessions().next().is_some()
+        || w.player_manager
+            .online_players
+            .keys()
+            .any(|g| !crate::ai_players::is_ai_player(w, *g))
+}
+
+/// Not ACE (V600): the game world's rate now, logged when it changes. `idle_world_slowdown` off,
+/// or anyone on, is the full rate.
+fn game_world_rate(w: &mut World, monotonic: f64) -> u32 {
+    let rate =
+        if !property_manager::get_bool(w, "idle_world_slowdown", true, true).item || anyone_on(w) {
+            w.world_manager.empty_since = None;
+            GAME_WORLD_RATE
+        } else {
+            let since = *w.world_manager.empty_since.get_or_insert(monotonic);
+            idle_game_world_rate(monotonic - since)
+        };
+    let was = std::mem::replace(&mut w.world_manager.game_world_rate, rate);
+    if was != rate && (was != 0 || rate != GAME_WORLD_RATE) {
+        if rate == 1 {
+            log::info!("The world now updates once a second");
+        } else {
+            log::info!("The world now updates {rate} times a second");
+        }
+    }
+    // On reaching once a second, and every 5 minutes after while it lasts.
+    if rate == 1 && (was != 1 || monotonic - w.world_manager.last_idle_release >= 300.0) {
+        w.world_manager.last_idle_release = monotonic;
+        release_idle_memory(w);
+    }
+    rate
+}
+
+/// Not ACE (V600): what an empty world at once a second gives back, read again when asked: the
+/// world database's caches, and the cell records, encounters and terrain of landblocks that are
+/// not loaded.
+pub fn release_idle_memory(w: &mut World) {
+    let loaded: std::collections::HashSet<u16> =
+        crate::managers::landblock_manager::get_loaded_landblocks(w)
+            .iter()
+            .map(|l| l.landblock())
+            .collect();
+    let weenies = w.content.get_weenie_cache_count();
+    w.content.clear_weenie_cache();
+    w.content.clear_cached_landblock_instances();
+    w.content.clear_wielded_treasure_cache();
+    w.content.clear_death_treasure_cache();
+    for landblock in 0..=u16::MAX {
+        if !loaded.contains(&landblock) {
+            w.content.clear_cached_encounters_by_landblock(landblock);
+        }
+    }
+    let cells = w.dats.cell_dat().release_cached(|id| {
+        id >> 16 == 0xFFFF || loaded.contains(&u16::try_from(id >> 16).unwrap_or(0))
+    });
+    let terrain = crate::physics::phys_ext::dat_land_source(w)
+        .map_or(0, |land| land.release_unloaded_terrain());
+    // A few stray cell records alone are not worth a line every 5 minutes.
+    if weenies > 0 || terrain > 0 {
+        log::info!(
+            "Released {weenies} cached weenies, {cells} cell records and the terrain of {terrain} landblocks that are not loaded"
+        );
+    }
+}
+
+/// Not ACE (V600): a world starting with no one on counts as empty for 5 minutes already, so it
+/// begins at once a second.
+pub fn start_idle(w: &mut World) {
+    w.world_manager.empty_since = Some(w.now.monotonic.as_secs_f64() - 300.0);
 }
 
 // ACE: WorldManager.StopWorld

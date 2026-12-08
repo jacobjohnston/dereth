@@ -17,6 +17,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 - Worlds that publish their places also publish map marks at `/marks`: houses, dungeons and what they hold, and where creatures spawn.
 - The messages only Pyreal reads (AI fellows, Advocate waypoints and journal notes) now share one message type with a version, so a world can tell an older Pyreal to update.
 - A new server option, `monster_wander` (off by default), lets idle monsters walk round their spawn, with groups sending out one scout at a time that calls the rest when it finds a player.
+- With no one on, the world updates 10 times a second after 2 minutes and once a second after 5, so an empty server uses far less CPU. At once a second it also lets go of cached data it can read again, and hands the memory it freed back to the system. A server starting with no one on begins at once a second. The `idle_world_slowdown` server property turns it off.
 
 ## 0.4.2 (2026-12-03)
 - New Dereth servers take any land of the world's format, not one exact build.

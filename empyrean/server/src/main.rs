@@ -59,6 +59,9 @@ impl Drop for ConsoleGuard {
 }
 
 // @scaffold-mods begin
+/// Not ACE: the only unsafe boundary, the system allocator's release call.
+#[allow(unsafe_code)]
+pub mod free_memory;
 pub mod program;
 pub mod program_bin_updates;
 pub mod program_db_updates;

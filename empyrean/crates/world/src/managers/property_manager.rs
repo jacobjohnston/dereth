@@ -1048,6 +1048,8 @@ pub mod default_property_manager {
         ("player_own_position_heartbeat", false, "With player_server_movement on, a moving player is also sent the server's position of itself every half second, as retail's server sent it. The client only uses it to limit how far it moves before the next one."),
         // Not ACE's (retail, V550): a report the server's body cannot reach sends the player back.
         ("server_motion_correction", true, "With player_server_movement on, the server moves a player's body to each position report through the world's collision, as retail's did, and sends a player whose report it cannot reach back to where it stopped. If FALSE, every report is taken."),
+        // Not ACE's (local, V600): the world updates less often while no one is on.
+        ("idle_world_slowdown", true, "With no one connected, the world updates 10 times a second after 2 minutes and once a second after 5. It updates 60 times a second again as soon as anyone connects. If FALSE, it always updates 60 times a second."),
         // Not ACE's: AI Players (see `crate::ai_players`).
         ("ai_players_enabled", false, "if TRUE, server-controlled AI Players log in near real players"),
         // Not ACE's (local, V599): idle monsters stroll round their spawn.

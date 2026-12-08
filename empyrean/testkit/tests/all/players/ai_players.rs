@@ -513,6 +513,10 @@ mod real {
             advocates,
             "the Advocates stay"
         );
+        assert_eq!(
+            l.ts.world.world_manager.game_world_rate, 60,
+            "a client is still on"
+        );
     }
 
     #[test]

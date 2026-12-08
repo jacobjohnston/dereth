@@ -305,6 +305,18 @@ impl DatDatabase {
         self.source.file_iteration(self.database_type, file_id)
     }
 
+    /// Not ACE: drop the cached objects whose ids `keep` does not take, to be read again when
+    /// asked. Answers how many it dropped.
+    pub fn release_cached(&self, keep: impl Fn(u32) -> bool) -> usize {
+        let Ok(mut cache) = self.file_cache.lock() else {
+            return 0;
+        };
+        let before = cache.len();
+        cache.retain(|id, _| keep(*id));
+        cache.shrink_to_fit();
+        before - cache.len()
+    }
+
     /// ACE's `FileCache.Count`: how many ids have been asked for.
     #[must_use]
     pub fn file_cache_count(&self) -> usize {

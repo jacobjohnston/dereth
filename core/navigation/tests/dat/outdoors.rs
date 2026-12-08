@@ -517,3 +517,48 @@ fn a_route_planned_again_from_the_same_place_is_not_cut_short_by_the_first_ones_
         "the same way as the first"
     );
 }
+
+#[test]
+fn a_route_into_a_building_whose_tile_was_built_before_its_cells_were_loaded_is_planned() {
+    // On a thread, so a planner that never answers fails the test instead of hanging it.
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let street_at = |d: &Dungeon| ground(d, 0xA9B4, 96.0, 40.0);
+        let inside = {
+            let mut full = outdoors(0xA9B4, 1);
+            let street = street_at(&full);
+            let region = full.nav.region(street.cell).expect("built");
+            let insides: Vec<Position> = region
+                .places()
+                .take(region.report().nodes)
+                .filter(|&i| {
+                    let p = region.place(i);
+                    p.clear && p.cell.0 >> 16 == 0xA9B4 && p.cell.0 & 0xFFFF >= 0x0100
+                })
+                .map(|i| region.position(i))
+                .collect();
+            insides
+                .into_iter()
+                .find(|p| full.nav.plan(&street, p).is_ok())
+                .expect("a building a route goes into")
+        };
+        // Holtburg's neighbours loaded, its own cells not yet: its tile is built without them.
+        let blocks: Vec<u16> = (0xA8..=0xAA)
+            .flat_map(|x: u16| (0xB3..=0xB5).map(move |y: u16| (x << 8) | y))
+            .filter(|&b| b != 0xA9B4)
+            .collect();
+        let mut d = load(&blocks, true, NavConfig::default());
+        let street = street_at(&d);
+        let _ = d.nav.plan(&street, &ground(&d, 0xA9B4, 150.0, 20.0));
+        d.nav
+            .source()
+            .land
+            .load_block_cells(dereth_primitives::LandblockId(0xA9B4));
+        let _ = tx.send((d.nav.plan(&street, &inside), inside.cell));
+    });
+    let (route, cell) = rx
+        .recv_timeout(std::time::Duration::from_secs(300))
+        .expect("the route is answered, not planned forever");
+    let route = route.expect("a route indoors once the tile is built again");
+    assert_eq!(route.cells().last(), Some(&cell), "it ends in {cell:?}");
+}

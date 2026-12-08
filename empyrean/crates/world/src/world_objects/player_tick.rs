@@ -1391,7 +1391,7 @@ fn report_is_floating(w: &mut World, h: PhysHandle, report: &Position) -> bool {
     let from = phys_ext::to_physics_position(report);
     let mut to = from;
     to.frame.origin.z -= FLOATING_PROBE;
-    w.physics.transition(h, &from, &to, false).is_some_and(|t| {
+    phys_ext::transition(w, h, &from, &to, false).is_some_and(|t| {
         let c = &t.collision_info;
         !c.contact_plane_valid
             && !c.collided_with_environment
@@ -1599,6 +1599,8 @@ fn sweep_to(w: &mut World, h: PhysHandle, report: &Position) -> Option<PPosition
     if let Some(o) = w.physics.get_mut(h) {
         o.transient_state.set_sliding(false);
     }
+    // the house barriers' answers for this mover (the pieces run the entry check)
+    phys_ext::prepare_mover(w, h);
     let stop = sweep_pieces(w, h, report, body, ground, &close);
     if let (Some(o), Some((ts, sn))) = (w.physics.get_mut(h), kept) {
         o.transient_state = ts;

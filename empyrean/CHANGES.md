@@ -13,6 +13,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 ([`RELEASING.md`](RELEASING.md)).
 
 ## Unreleased
+- The server no longer keeps every weenie in memory after start-up. On End of Retail that saves about 300 MB.
 
 ## 0.6.3 (2026-12-24)
 

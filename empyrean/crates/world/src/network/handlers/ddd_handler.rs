@@ -555,8 +555,9 @@ pub fn ddd_interrogation_response_within(
         } else {
             client_language_dat_int_set.clone()
         };
-        let r = ddd_manager::get_missing_iterations(
-            &w.ddd_manager,
+        let r = ddd_manager::get_missing_iterations_on_demand(
+            &mut w.ddd_manager,
+            &dats,
             &client_portal_dat_int_set,
             &client_cell_dat_int_set,
             &language_set,
@@ -590,6 +591,13 @@ pub fn ddd_interrogation_response_within(
                 manifest_goes = dat_overlay::manifest_goes(&manifest);
                 manifest_messages = manifest;
                 if let Some(cells) = missing_iterations.get(&DatDatabaseType::Cell) {
+                    let ids: Vec<u32> = cells.values().flatten().copied().collect();
+                    ddd_manager::size_files(
+                        &mut w.ddd_manager,
+                        DatDatabaseType::Cell,
+                        dats.cell_dat(),
+                        &ids,
+                    );
                     let sizes = w.ddd_manager.dat_file_sizes.get(&DatDatabaseType::Cell);
                     for files in cells.values() {
                         for f in files {

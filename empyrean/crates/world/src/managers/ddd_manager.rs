@@ -6,7 +6,7 @@
 //! runs before the world exists (`Program.Main`), so it fills a state the host then moves into the
 //! world.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use empyrean_common::config_manager::ConfigManager;
@@ -61,7 +61,11 @@ pub struct DddManagerState {
     /// Per dat, iteration -> the files it brought. ACE's inner `ConcurrentBag` is filled in
     /// `Parallel.ForEach` order and always read through `OrderBy`, so the order here is immaterial.
     pub iterations: HashMap<DatDatabaseType, BTreeMap<u32, Vec<u32>>>,
+    /// Not ACE: per dat, the iterations of `iterations` whose files are not listed yet; they are
+    /// listed from the directory when a client first misses them.
+    pub unlisted: HashMap<DatDatabaseType, BTreeSet<u32>>,
     // ACE: DDDManager.DatFileSizes
+    /// Not ACE: a file is sized when it is first counted or sent, and kept.
     pub dat_file_sizes: HashMap<DatDatabaseType, HashMap<u32, DatFileSize>>,
     // ACE: DDDManager.CompressedDatFilesCache
     pub compressed_dat_files_cache: HashMap<DatDatabaseType, HashMap<u32, Vec<u8>>>,
@@ -71,9 +75,10 @@ pub struct DddManagerState {
 }
 
 /// Not ACE (V519): each record of a world's data overlay that goes compressed, as it goes (behind
-/// its uncompressed size), by dat and id. The patch state's walk compresses every such record once
-/// to size it, so it keeps the result: no client's patch compresses a record again, and every
-/// client is sent the same bytes for it, which are the bytes the patch's size was counted from.
+/// its uncompressed size), by dat and id. Each such record is compressed once, to size it when a
+/// client first misses it (or at start with precaching on), and the result is kept: no client's
+/// patch compresses a record again, and every client is sent the same bytes for it, which are the
+/// bytes the patch's size was counted from.
 /// It is kept in memory, as compressed as the patch itself: a world whose overlay patches clients
 /// sends all of it to each new one.
 #[derive(Debug, Default, Clone)]
@@ -127,15 +132,20 @@ pub fn initialize(state: &mut DddManagerState, dats: &DatManager) {
 }
 
 // ACE: DDDManager.InitIterations
-/// ACE walks `AllFiles` in `Parallel.ForEach`; this walks them in id order. The results are the
-/// same: every read of what it builds sorts first.
-fn init_iterations(
+/// Not ACE: only with `precache_compressed_dat_files` set is every file read, sized and
+/// compressed here, as ACE does; otherwise only the iterations are listed, and a file is listed
+/// and sized when a client first misses its iteration (the messages sent are the same).
+pub fn init_iterations(
     state: &mut DddManagerState,
     dat_database_type: DatDatabaseType,
     dat_database: &DatDatabase,
 ) {
-    let file_count = init_iterations_of(state, dat_database_type, dat_database, |_, _| true);
     let precache_compressed_dat_files = ConfigManager::config().ddd.precache_compressed_dat_files;
+    let file_count = if precache_compressed_dat_files {
+        walk_iterations(state, dat_database_type, dat_database)
+    } else {
+        init_iteration_keys(state, dat_database_type, dat_database)
+    };
     log::info!(
         "Iterations for {:?} initialized. Iterations.Count={} | FileCount={} | DatFileSizes.Count={}{}",
         dat_database_type,
@@ -146,106 +156,69 @@ fn init_iterations(
     );
 }
 
-/// Not ACE (V520): [`init_iterations`] for the files `wanted` takes alone, given each file's id
-/// and the iteration that brought it: every iteration of the file is listed, and only those files
-/// under theirs, sized and compressed. Answers how many it took.
-pub fn init_iterations_of(
+/// The three dictionaries' entries for `dat_database_type`, and its iterations up to the dat's
+/// total.
+fn init_tables(
     state: &mut DddManagerState,
     dat_database_type: DatDatabaseType,
     dat_database: &DatDatabase,
-    wanted: impl Fn(u32, u32) -> bool,
-) -> usize {
-    state.iterations.entry(dat_database_type).or_default();
+) {
     state.dat_file_sizes.entry(dat_database_type).or_default();
     state
         .compressed_dat_files_cache
         .entry(dat_database_type)
         .or_default();
-
+    let iterations = state.iterations.entry(dat_database_type).or_default();
     let total = dat_database.iteration();
     let mut i: i32 = 1;
     while i <= total {
-        state
-            .iterations
-            .entry(dat_database_type)
-            .or_default()
-            .entry(i.cast_unsigned())
-            .or_default();
+        iterations.entry(i.cast_unsigned()).or_default();
         i += 1;
     }
+}
 
-    let precache_compressed_dat_files = ConfigManager::config().ddd.precache_compressed_dat_files;
-    // Not ACE: the base's iterations, under a data overlay.
-    let base_total: Option<u32> = dat_database.overlay().map(|l| {
-        l.own_iterations()
-            .first()
-            .map_or(l.manifest().base_iterations, |first| {
-                first.saturating_sub(1)
-            })
-    });
-    // Not ACE (V519): the overlay's own records, compressed here to size them, are kept for every
-    // client the world patches to its overlay.
-    let keep_overlay_records = base_total.is_some()
-        && (ConfigManager::config().dat_overlay.patching
-            || dat_database
-                .overlay_world_key()
-                .is_some_and(|k| empyrean_dat::data_overlay::split_land(&k).is_some()));
+/// Not ACE: the iterations `InitIterations` lists, from the directory alone, each left unlisted.
+/// Answers how many files the dat has.
+pub fn init_iteration_keys(
+    state: &mut DddManagerState,
+    dat_database_type: DatDatabaseType,
+    dat_database: &DatDatabase,
+) -> usize {
+    init_tables(state, dat_database_type, dat_database);
+    let iterations = state.iterations.entry(dat_database_type).or_default();
+    let files = dat_database.all_files();
+    for &file_name in &files {
+        let file_iter = dat_database.file_iteration(file_name).unwrap_or_default();
+        iterations.entry(file_iter).or_default();
+    }
+    state.unlisted.entry(dat_database_type).or_default().extend(
+        iterations
+            .iter()
+            .filter(|(_, files)| files.is_empty())
+            .map(|(&k, _)| k),
+    );
+    files.len()
+}
 
-    let mut compressor = Compressor::new();
+/// `InitIterations`' walk with precaching on: every file listed, sized and, when it is sent
+/// compressed, its compressed copy cached. ACE walks `AllFiles` in `Parallel.ForEach`; this walks
+/// them in id order. The results are the same: every read of what it builds sorts first. Answers
+/// how many files it took.
+fn walk_iterations(
+    state: &mut DddManagerState,
+    dat_database_type: DatDatabaseType,
+    dat_database: &DatDatabase,
+) -> usize {
+    init_tables(state, dat_database_type, dat_database);
+    state.unlisted.remove(&dat_database_type);
+    let base_total = base_iterations(dat_database);
+    let keep_overlay_records = keeps_overlay_records(base_total, dat_database);
+    let mut compressor = None;
     let mut file_count = 0;
     for file_name in dat_database.all_files() {
         let file_iter = dat_database.file_iteration(file_name).unwrap_or_default();
-        if !wanted(file_name, file_iter) {
-            continue;
-        }
-
-        state
-            .iterations
-            .entry(dat_database_type)
-            .or_default()
-            .entry(file_iter)
-            .or_default();
-
-        // Not ACE: a `FakeDats` decoded object has no bytes; it counts as an empty file.
-        let dat_file = dat_database
-            .get_reader_for_file(file_name)
-            .unwrap_or_default();
-        let uncompressed_file_size = len_i32(&dat_file);
-        // DIVERGE (V437): under a data overlay, a base file (one at or below the base's
-        // iterations) is what every client patched to the world already holds; it is not
-        // compressed ahead of time, and is sent as it is if it is ever sent.
-        if base_total.is_some_and(|b| file_iter <= b) {
-            state
-                .iterations
-                .entry(dat_database_type)
-                .or_default()
-                .entry(file_iter)
-                .or_default()
-                .push(file_name);
-            file_count += 1;
-            state
-                .dat_file_sizes
-                .entry(dat_database_type)
-                .or_default()
-                .entry(file_name)
-                .or_insert(DatFileSize {
-                    uncompressed_file_size,
-                    compressed_file_size: 0,
-                });
-            continue;
-        }
-        let compressed_dat_file = compressor.compress(&dat_file);
-        let compressed_file_size = len_i32(&compressed_dat_file);
-        // DIVERGE (V595): a file goes compressed only when the client takes it so; ACE sends any
-        // file compressed that compresses smaller, however few bytes that leaves.
-        let use_compressed_file = compressed_file_size.wrapping_add(4) < uncompressed_file_size
-            && compressed_file_size.wrapping_add(4) >= SMALLEST_COMPRESSED_RECORD;
-        let file_size_to_send = if use_compressed_file {
-            compressed_file_size
-        } else {
-            0
-        };
-
+        let (size, compressed_dat_file) =
+            size_file(dat_database, file_name, base_total, &mut compressor);
         state
             .iterations
             .entry(dat_database_type)
@@ -259,37 +232,175 @@ pub fn init_iterations_of(
             .entry(dat_database_type)
             .or_default()
             .entry(file_name)
-            .or_insert(DatFileSize {
-                uncompressed_file_size,
-                compressed_file_size: file_size_to_send,
-            });
-
-        if use_compressed_file && keep_overlay_records {
-            Arc::make_mut(&mut state.overlay_records)
-                .records
-                .entry((dat_database_type, file_name))
-                .or_insert_with(|| {
-                    prepend_uncompressed_file_size(
-                        &compressed_dat_file,
-                        uncompressed_file_size.cast_unsigned(),
-                    )
-                    .into()
-                });
-        } else if use_compressed_file && precache_compressed_dat_files {
-            state
-                .compressed_dat_files_cache
-                .entry(dat_database_type)
-                .or_default()
-                .entry(file_name)
-                .or_insert_with(|| {
-                    prepend_uncompressed_file_size(
-                        &compressed_dat_file,
-                        uncompressed_file_size.cast_unsigned(),
-                    )
-                });
+            .or_insert(size);
+        if let Some(compressed_dat_file) = compressed_dat_file {
+            keep_compressed(
+                state,
+                dat_database_type,
+                file_name,
+                size,
+                &compressed_dat_file,
+                keep_overlay_records,
+            );
         }
     }
     file_count
+}
+
+/// Not ACE (V519): whether the overlay's own records, compressed to size them, are kept for every
+/// client the world patches to its overlay.
+fn keeps_overlay_records(base_total: Option<u32>, dat_database: &DatDatabase) -> bool {
+    base_total.is_some()
+        && (ConfigManager::config().dat_overlay.patching
+            || dat_database
+                .overlay_world_key()
+                .is_some_and(|k| empyrean_dat::data_overlay::split_land(&k).is_some()))
+}
+
+/// A file's compressed copy, made to size it: an overlay record's in `overlay_records` when
+/// `keep_overlay_records`, any other in `CompressedDatFilesCache`.
+fn keep_compressed(
+    state: &mut DddManagerState,
+    dat_database_type: DatDatabaseType,
+    file_name: u32,
+    size: DatFileSize,
+    compressed_dat_file: &[u8],
+    keep_overlay_records: bool,
+) {
+    let uncompressed_file_size = size.uncompressed_file_size.cast_unsigned();
+    if keep_overlay_records {
+        if state
+            .overlay_records
+            .get(dat_database_type, file_name)
+            .is_none()
+        {
+            Arc::make_mut(&mut state.overlay_records).records.insert(
+                (dat_database_type, file_name),
+                prepend_uncompressed_file_size(compressed_dat_file, uncompressed_file_size).into(),
+            );
+        }
+    } else {
+        state
+            .compressed_dat_files_cache
+            .entry(dat_database_type)
+            .or_default()
+            .entry(file_name)
+            .or_insert_with(|| {
+                prepend_uncompressed_file_size(compressed_dat_file, uncompressed_file_size)
+            });
+    }
+}
+
+/// Not ACE: the base's iterations, under a data overlay.
+fn base_iterations(dat_database: &DatDatabase) -> Option<u32> {
+    dat_database.overlay().map(|l| {
+        l.own_iterations()
+            .first()
+            .map_or(l.manifest().base_iterations, |first| {
+                first.saturating_sub(1)
+            })
+    })
+}
+
+/// One file's `DatFileSizes` value as `InitIterations` works it out, with its compressed bytes
+/// when it is sent compressed.
+fn size_file(
+    dat_database: &DatDatabase,
+    file_name: u32,
+    base_total: Option<u32>,
+    compressor: &mut Option<Compressor>,
+) -> (DatFileSize, Option<Vec<u8>>) {
+    let file_iter = dat_database.file_iteration(file_name).unwrap_or_default();
+    // DIVERGE (V437): under a data overlay, a base file (one at or below the base's
+    // iterations) is what every client patched to the world already holds; it is not
+    // compressed, and is sent as it is if it is ever sent. Its size is the directory's, so it
+    // is not read here.
+    if base_total.is_some_and(|b| file_iter <= b) {
+        let uncompressed_file_size = dat_database
+            .file_size(file_name)
+            .map_or(0, |s| i32::try_from(s).unwrap_or(i32::MAX));
+        return (
+            DatFileSize {
+                uncompressed_file_size,
+                compressed_file_size: 0,
+            },
+            None,
+        );
+    }
+    // Not ACE: a `FakeDats` decoded object has no bytes; it counts as an empty file.
+    let dat_file = dat_database
+        .get_reader_for_file(file_name)
+        .unwrap_or_default();
+    let uncompressed_file_size = len_i32(&dat_file);
+    let compressed_dat_file = compressor
+        .get_or_insert_with(Compressor::new)
+        .compress(&dat_file);
+    let compressed_file_size = len_i32(&compressed_dat_file);
+    // DIVERGE (V595): a file goes compressed only when the client takes it so; ACE sends any
+    // file compressed that compresses smaller, however few bytes that leaves.
+    let use_compressed_file = compressed_file_size.wrapping_add(4) < uncompressed_file_size
+        && compressed_file_size.wrapping_add(4) >= SMALLEST_COMPRESSED_RECORD;
+    let size = DatFileSize {
+        uncompressed_file_size,
+        compressed_file_size: if use_compressed_file {
+            compressed_file_size
+        } else {
+            0
+        },
+    };
+    (size, use_compressed_file.then_some(compressed_dat_file))
+}
+
+/// Not ACE: `DatFileSizes` for each of `ids` the dat has, worked out as `InitIterations` does
+/// the first time one is asked for, and kept.
+pub fn size_files(
+    state: &mut DddManagerState,
+    dat_database_type: DatDatabaseType,
+    dat_database: &DatDatabase,
+    ids: &[u32],
+) {
+    let base_total = base_iterations(dat_database);
+    let keep_overlay_records = keeps_overlay_records(base_total, dat_database);
+    let mut compressor = None;
+    for &id in ids {
+        let sizes = state.dat_file_sizes.entry(dat_database_type).or_default();
+        if sizes.contains_key(&id) || !dat_database.contains_file(id) {
+            continue;
+        }
+        let (size, compressed) = size_file(dat_database, id, base_total, &mut compressor);
+        sizes.insert(id, size);
+        // Not ACE (V519): an overlay record's compressed copy is kept for every client.
+        if let Some(compressed) = compressed.filter(|_| keep_overlay_records) {
+            keep_compressed(state, dat_database_type, id, size, &compressed, true);
+        }
+    }
+}
+
+/// Not ACE: the files of each of `wanted` iterations not listed yet, listed from the directory.
+fn list_iterations(
+    state: &mut DddManagerState,
+    dat_database_type: DatDatabaseType,
+    dat_database: &DatDatabase,
+    wanted: &[u32],
+) {
+    let Some(unlisted) = state.unlisted.get_mut(&dat_database_type) else {
+        return;
+    };
+    let todo: BTreeSet<u32> = wanted
+        .iter()
+        .copied()
+        .filter(|i| unlisted.remove(i))
+        .collect();
+    if todo.is_empty() {
+        return;
+    }
+    let iterations = state.iterations.entry(dat_database_type).or_default();
+    for file_name in dat_database.all_files() {
+        let file_iter = dat_database.file_iteration(file_name).unwrap_or_default();
+        if todo.contains(&file_iter) {
+            iterations.entry(file_iter).or_default().push(file_name);
+        }
+    }
 }
 
 /// `(int)array.Length`.
@@ -413,8 +524,8 @@ pub struct DatFileContents {
 /// suitable for transmission to client. `None` (ACE's `null`) when the file is not found.
 ///
 /// # Panics
-/// Where ACE throws: `HighRes` without a high-res dat (`NullReferenceException`), or a file the
-/// manager never initialised (`KeyNotFoundException`, as when `Initialize` did not run).
+/// Where ACE throws: `HighRes` without a high-res dat (`NullReferenceException`), or a file of a
+/// dat the manager never initialised (`KeyNotFoundException`, as when `Initialize` did not run).
 pub fn try_get_dat_file_contents_for_transmission(
     state: &mut DddManagerState,
     dats: &DatManager,
@@ -426,12 +537,40 @@ pub fn try_get_dat_file_contents_for_transmission(
 
     let dat_file = try_get_dat_file(dat_database, dat_file_id)?;
 
-    let cached_dat_file_sizes = state
+    let cached = state
         .dat_file_sizes
         .get(&dat_database_type)
         .and_then(|s| s.get(&dat_file_id))
-        .copied()
-        .expect("KeyNotFoundException: DDDManager.DatFileSizes");
+        .copied();
+    let cached_dat_file_sizes = match cached {
+        Some(size) => size,
+        None => {
+            // Not ACE: a file not sized yet is sized now, and cached as its send would cache it.
+            assert!(
+                state.iterations.contains_key(&dat_database_type),
+                "KeyNotFoundException: DDDManager.DatFileSizes"
+            );
+            let base_total = base_iterations(dat_database);
+            let (size, compressed) = size_file(dat_database, dat_file_id, base_total, &mut None);
+            state
+                .dat_file_sizes
+                .entry(dat_database_type)
+                .or_default()
+                .insert(dat_file_id, size);
+            if let Some(compressed) = compressed {
+                let keep_overlay_records = keeps_overlay_records(base_total, dat_database);
+                keep_compressed(
+                    state,
+                    dat_database_type,
+                    dat_file_id,
+                    size,
+                    &compressed,
+                    keep_overlay_records,
+                );
+            }
+            size
+        }
+    };
 
     let compress_dat_file = cached_dat_file_sizes.compressed_file_size > 0;
 
@@ -602,6 +741,63 @@ pub fn get_missing_iterations(
     r
 }
 
+/// Not ACE: [`get_missing_iterations`] once the files of the iterations the client is missing are
+/// listed and those it counts sized, each the first time a client misses it.
+///
+/// # Panics
+/// As [`get_missing_iterations`].
+pub fn get_missing_iterations_on_demand(
+    state: &mut DddManagerState,
+    dats: &DatManager,
+    client_portal_dat_int_set: &CMostlyConsecutiveIntSet,
+    client_cell_dat_int_set: &CMostlyConsecutiveIntSet,
+    client_language_dat_int_set: &CMostlyConsecutiveIntSet,
+    client_high_res_dat_int_set: &CMostlyConsecutiveIntSet,
+) -> MissingIterationsResult {
+    for (dat_database_type, client_dat_iterations) in [
+        (DatDatabaseType::Portal, client_portal_dat_int_set),
+        (DatDatabaseType::Cell, client_cell_dat_int_set),
+        (DatDatabaseType::Language, client_language_dat_int_set),
+        (DatDatabaseType::HighRes, client_high_res_dat_int_set),
+    ] {
+        let Some(dat_database) = dat_database(dats, dat_database_type) else {
+            continue;
+        };
+        if !state.iterations.contains_key(&dat_database_type)
+            || ((dat_database_type == DatDatabaseType::Cell
+                || dat_database_type == DatDatabaseType::HighRes)
+                && client_dat_iterations.iterations == 0)
+        {
+            continue;
+        }
+        let missing = get_missing_iterations_from_client(
+            state,
+            dat_database_type,
+            client_dat_iterations,
+            false,
+        );
+        list_iterations(state, dat_database_type, dat_database, &missing);
+        // Cell files are not counted (see `get_missing_iterations_for`).
+        if dat_database_type != DatDatabaseType::Cell {
+            let listed = &state.iterations[&dat_database_type];
+            let ids: Vec<u32> = missing
+                .iter()
+                .filter_map(|i| listed.get(i))
+                .flatten()
+                .copied()
+                .collect();
+            size_files(state, dat_database_type, dat_database, &ids);
+        }
+    }
+    get_missing_iterations(
+        state,
+        client_portal_dat_int_set,
+        client_cell_dat_int_set,
+        client_language_dat_int_set,
+        client_high_res_dat_int_set,
+    )
+}
+
 /// The private overload of `GetMissingIterations`, for one dat (`ref totalFileSize`,
 /// `iterations`, `ref totalMissingIterations` are `r`'s fields).
 fn get_missing_iterations_for(
@@ -622,8 +818,12 @@ fn get_missing_iterations_for(
     }
 
     // Generate a list of the missing iterations the client may have
-    let missing_iterations =
-        get_missing_iterations_from_client(state, dat_database_type, client_dat_iterations);
+    let missing_iterations = get_missing_iterations_from_client(
+        state,
+        dat_database_type,
+        client_dat_iterations,
+        state.debug,
+    );
 
     // If the list is empty, we all good here!
     if missing_iterations.is_empty() {
@@ -704,6 +904,7 @@ fn get_missing_iterations_from_client(
     state: &DddManagerState,
     dat_database_type: DatDatabaseType,
     client_iterations: &CMostlyConsecutiveIntSet,
+    debug: bool,
 ) -> Vec<u32> {
     let mut all_iterations: DotNetHashSet<u32> = DotNetHashSet::new();
 
@@ -746,7 +947,7 @@ fn get_missing_iterations_from_client(
                 }
                 i += 1;
             }
-            if state.debug {
+            if debug {
                 debug_str += &format!(
                     "  |    {} - {}{NEW_LINE}",
                     hash4(range_start),
@@ -759,14 +960,14 @@ fn get_missing_iterations_from_client(
         if all_iterations.remove(&ints.cast_unsigned()) {
             iterations += 1;
 
-            if state.debug {
+            if debug {
                 //debugStr += $"  |    {ints:####} - {ints:####}" + Environment.NewLine;
                 debug_str += &format!("  |    {}{NEW_LINE}", hash4(ints));
             }
         }
     }
 
-    if state.debug {
+    if debug {
         empyrean_common::console_write_line!(
             debug: "{debug_str}{NEW_LINE}Total Completed Iterations: {iterations} of {total_iterations} ({}){NEW_LINE}",
             format(f64::from(iterations) / f64::from(total_iterations), "P2")
@@ -776,7 +977,7 @@ fn get_missing_iterations_from_client(
     // The missing Iterations are what is left
     let missing: Vec<u32> = all_iterations.iter().copied().collect();
 
-    if state.debug {
+    if debug {
         let mut debug_str = format!("{db_file}{NEW_LINE}Missing Iterations:{NEW_LINE}");
         debug_str += &show(&ranges(&missing));
         let count = u32::try_from(all_iterations.len()).unwrap_or(u32::MAX);

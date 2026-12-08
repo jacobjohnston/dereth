@@ -203,29 +203,27 @@ pub fn holds_overlay_base(dats: &DatManager, portal: i32, cell: i32) -> bool {
 }
 
 /// Not ACE (V520): fill the patch state with what patching a client on `step.from` up to the
-/// world takes, when nothing filled it at start. A world that patches no other client builds it
-/// when the first such client asks, never at start nor for a client on the world's own file: the
-/// portal file's iterations, and the records of the step's revisions and those the step sends,
-/// sized and compressed. Answers whether it built it.
+/// world takes. A world that patches no other client lists the portal file's iterations when the
+/// first such client asks, never at start nor for a client on the world's own file; the records
+/// the step sends are sized for each such client, the first time. Answers whether it listed the
+/// iterations.
 pub fn prepare(step: &BaseStep, dats: &DatManager, state: &mut DddManagerState) -> bool {
-    if state.iterations.contains_key(&DatDatabaseType::Portal) {
-        return false;
-    }
     let started = std::time::Instant::now();
-    let sent: std::collections::HashSet<u32> = step.sent(dats).collect();
-    let revisions = step.revisions();
-    let n = ddd_manager::init_iterations_of(
-        state,
-        DatDatabaseType::Portal,
-        dats.portal_dat(),
-        |id, iteration| revisions.contains(&iteration) || sent.contains(&id),
-    );
-    log::info!(
-        "[DDD] prepared the patch from {} up to this world's portal.dat: {n} records in {} ms",
-        step.from.name,
-        started.elapsed().as_millis()
-    );
-    true
+    let listed = !state.iterations.contains_key(&DatDatabaseType::Portal);
+    if listed {
+        ddd_manager::init_iteration_keys(state, DatDatabaseType::Portal, dats.portal_dat());
+    }
+    let sent: Vec<u32> = step.sent(dats).collect();
+    ddd_manager::size_files(state, DatDatabaseType::Portal, dats.portal_dat(), &sent);
+    if listed {
+        log::info!(
+            "[DDD] prepared the patch from {} up to this world's portal.dat: {} records in {} ms",
+            step.from.name,
+            sent.len(),
+            started.elapsed().as_millis()
+        );
+    }
+    listed
 }
 
 impl BaseStep {

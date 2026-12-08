@@ -35,6 +35,13 @@ pub trait DatSource: Send + Sync + fmt::Debug {
     /// `DatFile.Iteration`), or `None` when the database has no such file.
     fn file_iteration(&self, db: DatDatabaseType, id: u32) -> Option<u32>;
 
+    /// Not ACE: the payload size of `id` (ACE's `DatFile.FileSize`), from the directory without
+    /// reading the file, or `None` when the database has no such file.
+    fn file_size(&self, db: DatDatabaseType, id: u32) -> Option<u32> {
+        self.read(db, id)
+            .map(|b| u32::try_from(b.len()).unwrap_or(u32::MAX))
+    }
+
     /// An already-decoded object for `id`, which the cache takes in place of decoding bytes.
     /// Only a test source has these.
     fn decoded(&self, _db: DatDatabaseType, _id: u32) -> Option<CachedObject> {
@@ -244,6 +251,14 @@ impl DatSource for RealDats {
         self.file(db)?
             .entry(dereth_primitives::DataId(id))
             .map(|e| e.iteration)
+    }
+
+    fn file_size(&self, db: DatDatabaseType, id: u32) -> Option<u32> {
+        // No retail record is stored compressed, and the reader refuses one that is, so the
+        // directory's size is the payload's length.
+        self.file(db)?
+            .entry(dereth_primitives::DataId(id))
+            .map(|e| e.size)
     }
 
     fn container_era(&self) -> ContainerEra {

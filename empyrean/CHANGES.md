@@ -13,6 +13,8 @@ pre-release leaves it for the final release, and its notes show it as it is);
 ([`RELEASING.md`](RELEASING.md)).
 
 ## Unreleased
+- A world with a data overlay starts about 12 seconds faster: the server takes the base dat files' sizes from their directories instead of reading every file.
+- With data patching on, the server starts faster and uses less memory: it reads and compresses a data file only when a client needs it.
 
 ## 0.4.2 (2026-12-03)
 - New Dereth servers take any land of the world's format, not one exact build.

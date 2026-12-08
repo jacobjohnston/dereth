@@ -483,8 +483,8 @@ fn the_overlay_a_client_takes_holds_the_same_bytes_whichever_way_its_records_cam
     assert!(!files(&by_udp).is_empty() && files(&by_udp).len() == files(&by_stream).len());
 }
 
-/// Each record of the overlay that goes compressed is compressed once, when the world's patch
-/// state is built, and that copy is what every client is sent: two clients' streams and two
+/// Each record of the overlay that goes compressed is compressed once, when the first client
+/// missing it is answered, and that copy is what every client is sent: two clients' streams and two
 /// clients' `0xF7E2`s compress none of them again, every client is sent the same bytes for each
 /// record, and they are the bytes the patch's size was counted from.
 #[test]
@@ -494,16 +494,36 @@ fn an_overlay_record_is_compressed_once_and_every_client_is_sent_that_copy() {
     use empyrean_world::managers::bulk_patch::{BulkItem, Limits, Service};
     use empyrean_world::managers::ddd_manager::{self, DddManagerState};
     use empyrean_world::network::game_messages::messages::game_message_ddd_data_message::ddd_data_body;
+    use empyrean_world::network::structure::c_mostly_consecutive_int_set::CMostlyConsecutiveIntSet;
     // The walk reads the default configuration, on this thread alone.
     let _config = ConfigManager::override_for_thread(MasterConfiguration::default());
     let scratch = dereth_dat::testing::ScratchDir::new("bulk-compressed-once").expect("scratch");
-    let (dats, _) = world(scratch.path());
+    let (dats, base) = world(scratch.path());
     let mut state = DddManagerState::new();
     crate::support::ddd_start::initialize(&mut state, &dats);
+    assert!(
+        state.overlay_records.is_empty(),
+        "nothing compressed at start"
+    );
+    let held = |f: &dereth_dat::DatFile| {
+        let n = i32::try_from(dereth_dat::overlay::base_iterations(f).len()).expect("a count");
+        CMostlyConsecutiveIntSet {
+            iterations: n,
+            ints: vec![-n, 1],
+        }
+    };
+    ddd_manager::get_missing_iterations_on_demand(
+        &mut state,
+        &dats,
+        &held(base.portal()),
+        &held(base.cell()),
+        &held(base.local()),
+        &CMostlyConsecutiveIntSet::default(),
+    );
     assert_eq!(
         state.overlay_records.len(),
         RECORDS as usize,
-        "every overlay record, compressed at start"
+        "every overlay record, compressed for the first client"
     );
 
     let service = Service::listen(SocketAddr::from(([127, 0, 0, 1], 0)), Limits::default())

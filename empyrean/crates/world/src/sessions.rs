@@ -115,6 +115,15 @@ pub struct SessionData {
     pub record_parts: bool,
     /// Not ACE (V597): the parts of a record sent in parts still to go, ahead of the next record.
     pub ddd_parts: VecDeque<crate::network::game_messages::game_message::GameMessage>,
+    /// Not ACE: the Py extensions this session's client and the server both know (Py
+    /// Extensions, `0x59500000` sub-opcode `0x0001`).
+    pub extensions: Vec<&'static str>,
+    /// Not ACE: the Py protocol this session's client and the server agreed on (Py Version);
+    /// `None` before the client says, or when either is too old for the other.
+    pub py_version: Option<u32>,
+    /// Not ACE: this session's client sent the old extensions handshake (`0xF7F8`), so it is an
+    /// older Pyreal, told once in the world to update.
+    pub old_pyreal: bool,
 }
 
 impl Default for SessionData {
@@ -151,6 +160,9 @@ impl Default for SessionData {
             last_recipe_query: None,
             record_parts: false,
             ddd_parts: VecDeque::new(),
+            extensions: Vec::new(),
+            py_version: None,
+            old_pyreal: false,
         }
     }
 }
@@ -424,7 +436,7 @@ pub fn send_final_log_off_messages(w: &mut World, session: SessionId) {
 
         let server_name_message = game_message_server_name(
             &config_server_world_name(),
-            player_manager::get_online_count(w),
+            crate::ai_players::real_online_count(w),
             w.net.config.maximum_allowed_sessions.cs_cast(),
         );
         enqueue_send(w, session, server_name_message);
@@ -715,6 +727,10 @@ pub fn tick_outbound(w: &mut World) {
     let ids: Vec<SessionId> = w.sessions.iter().map(|(id, _)| id).collect();
     for session in ids {
         let Some(transport) = w.net.session(session) else {
+            // Not ACE: an AI Player's session waits for its character to load.
+            if crate::ai_players::holds(w, session) {
+                continue;
+            }
             let player = w.sessions.player(session);
             if player.is_none_or(|p| player_manager::get_online_player(w, p.full()).is_none()) {
                 w.sessions.remove(session);

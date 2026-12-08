@@ -809,3 +809,43 @@ fn the_era_section_can_allow_other_data_files() {
     assert_eq!(parsed.config.era.features.get("any_dat_files"), None);
     assert_eq!(via_toml(&parsed.config), parsed.config);
 }
+
+/// `[verbose_log]` turns each log file on, and sets their folder, cap and buffers; the logs are off
+/// with a 20 MB cap unless set.
+#[test]
+fn verbose_log_keys_parse_and_default_off_with_a_cap() {
+    let parsed = toml(
+        "[verbose_log]\nserver = true\nai_players = true\ndirectory = \"var/log\"\nmax_megabytes = 5\nserver_buffer_kilobytes = 8\nai_players_buffer_kilobytes = 32\n",
+    );
+    assert!(
+        parsed.unknown_keys.is_empty() && parsed.ignored.is_empty(),
+        "{parsed:?}"
+    );
+    let v = &parsed.config.verbose_log;
+    assert!(v.server && v.ai_players);
+    assert_eq!(
+        (
+            v.directory.as_str(),
+            v.max_megabytes,
+            v.server_buffer_kilobytes,
+            v.ai_players_buffer_kilobytes
+        ),
+        ("var/log", 5, 8, 32)
+    );
+    let d = toml("").config.verbose_log;
+    assert!(!d.server && !d.ai_players, "off unless turned on");
+    assert_eq!(
+        (
+            d.directory.as_str(),
+            d.max_megabytes,
+            d.server_buffer_kilobytes,
+            d.ai_players_buffer_kilobytes
+        ),
+        ("logs", 20, 64, 256)
+    );
+    // A section that sets only one key keeps the others' defaults.
+    let one = toml("[verbose_log]\nai_players = true\n")
+        .config
+        .verbose_log;
+    assert_eq!((one.ai_players, one.max_megabytes), (true, 20));
+}

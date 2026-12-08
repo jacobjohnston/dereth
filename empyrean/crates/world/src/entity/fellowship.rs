@@ -318,6 +318,12 @@ pub fn add_fellowship_member(
     let (Some(inviter), Some(new_member)) = (inviter, new_member) else {
         return;
     };
+    // Not ACE: an Advocate AI Player never joins a fellowship.
+    if crate::ai_players::advocates::is(w, new_member) {
+        let text = format!("{} is busy.", name(w, new_member));
+        chat(w, inviter, &text, ChatMessageType::Broadcast);
+        return;
+    }
 
     let (is_locked, time_departed, count, contains) = {
         let f = this.get_mut(w);
@@ -386,8 +392,12 @@ pub fn add_fellowship_member(
             return;
         }
 
+        // Not ACE: an AI Player has no popup to answer; it accepts.
+        if crate::ai_players::is_ai_player(w, new_member.full()) {
+            add_confirmed_member(w, this, Some(inviter), Some(new_member), true);
+            crate::ai_players::fellows::joined(w, new_member, inviter);
         // DIVERGE: V490, a world without auto-accept asks every invited player, whatever they saved.
-        if w.era.features.fellowship_auto_accept
+        } else if w.era.features.fellowship_auto_accept
             && player_character::get_character_option(
                 w,
                 new_member,
@@ -426,6 +436,10 @@ pub fn add_confirmed_member(
     let (Some(inviter), Some(player)) = (inviter, player) else {
         return;
     };
+    // Not ACE: an Advocate AI Player never joins a fellowship.
+    if crate::ai_players::advocates::is(w, player) {
+        return;
+    }
     if w.objects.get(inviter).is_none()
         || player_manager::player_session(w, inviter).is_none()
         || w.objects.get(player).is_none()

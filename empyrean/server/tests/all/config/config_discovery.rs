@@ -318,6 +318,65 @@ fn write_config_from_converts_aces_config_js_once() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `--log` writes each log line to logs/server.log as the console shows it, making its folder, and
+/// keeps the lines logged before the configuration was read. `--log-file` is refused, naming `--log`.
+#[test]
+fn log_writes_each_log_line_to_server_log() {
+    let dir = scratch("log-flag");
+    std::fs::write(
+        dir.join("Config.js"),
+        "{ \"Server\": { \"WorldName\": \"Old\" } }",
+    )
+    .unwrap();
+    let out = run_in(&dir, &["--log", "--run-for", "1"], &[]);
+    assert!(!out.status.success(), "{}", stderr(&out));
+    let log = std::fs::read_to_string(dir.join("logs/server.log")).expect("the log file");
+    assert!(log.contains("Starting Empyrean"), "{log}");
+    assert!(log.contains("Unable to load the configuration"), "{log}");
+    assert!(stderr(&out).contains("Unable to load the configuration"));
+
+    let out = run_in(&dir, &["--log-file", "x.log", "--run-for", "1"], &[]);
+    assert!(!out.status.success());
+    assert!(
+        stderr(&out).contains("--log writes logs/server.log"),
+        "{}",
+        stderr(&out)
+    );
+    assert!(!dir.join("x.log").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `[verbose_log] server = true` writes server.log in `[verbose_log] directory` without `--log`,
+/// from the first line; without either nothing is written.
+#[test]
+fn verbose_log_server_writes_server_log_in_its_directory() {
+    let dir = scratch("log-config");
+    std::fs::write(
+        dir.join("empyrean.toml"),
+        "[server]\ndat_files_directory = \"no-dats-here\"\n[verbose_log]\nserver = true\ndirectory = \"my-logs\"\nmax_megabytes = 1\nserver_buffer_kilobytes = 4\n",
+    )
+    .unwrap();
+    let out = run_in(&dir, &["--run-for", "1"], &[]);
+    let log = std::fs::read_to_string(dir.join("my-logs/server.log")).expect("the log file");
+    assert!(log.contains("Starting Empyrean"), "{log}");
+    assert!(log.contains("Logging to"), "{log}");
+    assert!(!dir.join("logs").exists());
+
+    std::fs::write(
+        dir.join("empyrean.toml"),
+        "[server]\ndat_files_directory = \"no-dats-here\"\n",
+    )
+    .unwrap();
+    let _ = std::fs::remove_dir_all(dir.join("my-logs"));
+    let _ = run_in(&dir, &["--run-for", "1"], &[]);
+    assert!(
+        !dir.join("logs").exists() && !dir.join("my-logs").exists(),
+        "{}",
+        stderr(&out)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A server that finds only a Config.js stops and names the converter; `--write-config` without
 /// `--from` refuses it the same way.
 #[test]

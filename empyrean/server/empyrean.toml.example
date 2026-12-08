@@ -483,6 +483,183 @@ store_path = "network.json"
 min_character_age_seconds = 0
 
 # ----------------------------------------------------------------------------------------------
+[ai_players]
+# AI Players: server-controlled characters that log in near real players, fill towns and
+# hunt the land around them. Switched on and off with @aiplayers (the ai_players_enabled
+# property), not here.
+
+# default: 300 (Empyrean only)
+# Seconds an AI Player stays once no real player is within 6 km.
+leave_after_seconds = 300
+
+# default: 150 (Empyrean only)
+# The most AI Players in the world at once.
+max_total = 150
+
+# default: 300 (Empyrean only)
+# Past this many real players online, each one more takes one AI Player away, one at a
+# time.
+fade_from_players = 300
+
+# default: "" (Empyrean only)
+# Town levels over the ones worked out from the land, as "Holtburg=5, Arwic=12".
+town_levels = ""
+
+# default: 3 (Empyrean only)
+# The most AI Players one real player may have following them or in their fellowship.
+max_companions = 3
+
+# default: 15 (Empyrean only)
+# Minutes an AI Player more than 10 levels above a player escorts them (heals and buffs,
+# no fighting) before it goes back to town.
+escort_minutes = 15
+
+# default: true (Empyrean only)
+# Whether an Advocate stands in every hub and town of the era at all times, from
+# start-up, whether or not AI Players are on or anyone is near.
+advocates = true
+
+# default: true (Empyrean only)
+# Whether real players may trade with AI Players through the secure-trade window.
+trade_enabled = true
+
+# default: 130 (Empyrean only)
+# What an AI Player asks for its goods, in percent of their value.
+trade_sell_percent = 130
+
+# default: 50 (Empyrean only)
+# What an AI Player counts goods it takes for, in percent of their value. Keep it below
+# trade_upgrade_percent and both below trade_sell_percent.
+trade_buy_percent = 50
+
+# default: 70 (Empyrean only)
+# What an AI Player counts gear it can use and that beats its own for, in percent of its
+# value (one piece a slot until it restocks).
+trade_upgrade_percent = 70
+
+# default: "" (Empyrean only)
+# Where Advocates stand, over the spots worked out from each town, as
+# "Holtburg=42.1N 33.6E, Shoushi=33.5S 72.8E".
+advocate_posts = ""
+
+# default: true (Empyrean only)
+# Whether an Advocate greets each real player by tell the first time they come within
+# 15 m (once per player and server run).
+advocate_greeting = true
+
+# default: 30 (Empyrean only)
+# Minutes between an AI Player's turns in town and out hunting: about this often one in
+# town that fights walks out to hunt and a hunter walks back. 0 keeps each where it is.
+town_hunt_minutes = 30
+
+# default: 0 (Empyrean only)
+# The highest level an Advocate raises a real player to when they ask, by granting the
+# experience. Advocates don't offer it. 0 for none.
+advocate_max_grant_level = 0
+
+# default: 7 (Empyrean only)
+# The highest spell level an Advocate buffs a player standing within 10 m with when
+# asked, applied at once without casting: level 5 spells in starter towns, 6 in
+# others, 7 in the hardest where the world has them. 0 for none.
+advocate_max_buff_level = 7
+
+# ----------------------------------------------------------------------------------------------
+[ai_chat]
+# AI Players who talk: a real player's tell to an AI Player, a say meant for one nearby, or
+# a fellowship line is answered through Claude, in character, and the AI Player follows,
+# waits or carries on when asked. Needs a Claude API key from the Claude Console.
+
+# default: false (Empyrean only)
+# Whether AI Players answer real players.
+enabled = false
+
+# default: "" (Empyrean only)
+# The Claude API key. Unset reads ANTHROPIC_API_KEY from the environment, which keeps
+# the key out of this file.
+api_key = ""
+
+# default: "claude-haiku-5-5" (Empyrean only)
+# The Claude model that answers.
+model = "claude-haiku-5-5"
+
+# default: "" (Empyrean only)
+# A file whose text replaces the built-in lore and persona prompt, relative to the
+# folder the server runs in. Unset uses the built-in one.
+prompt_file = ""
+
+# default: 3 (Empyrean only)
+# The fewest seconds between one real player's messages that are answered.
+per_player_seconds = 3
+
+# default: true (Empyrean only)
+# Whether AI Players overhear the Trade chat room: one with what an advert wants, or
+# coin for what it sells, answers by tell and asks the player to come to it.
+trade_channel = true
+
+# default: 3000000 (Empyrean only)
+# Tokens a day (UTC) at most, counted as input tokens: a cache write is 1.25, a cache
+# read 0.1 and an output token 5. Past it AI Players don't answer until the next day.
+# 0 for no limit.
+daily_token_limit = 3000000
+
+# default: "" (Empyrean only)
+# A file whose text is added to every Advocate's briefing on the server and world,
+# relative to the folder the server runs in. Unset adds nothing.
+advocate_notes_file = ""
+
+# default: "" (Empyrean only)
+# The wiki knowledge base directory (`kb`, made by the wiki export's
+# tools/build_kb.py), relative to the folder the server runs in. Advocates get
+# the passages that match a question, and their town's quests and dungeons.
+# Unset for none.
+wiki_dir = ""
+
+# default: 180 (Empyrean only)
+# Seconds on average between an AI Player's remarks to a real player's fellowship it is
+# in, unasked, about what just happened: a tough kill, a dungeon, a level, a close
+# call. The gaps are random, at least half of this, and two AI Players of a fellowship
+# keep 30 seconds apart. Only with something to say, and counted against
+# daily_token_limit. 0 for none.
+remark_seconds = 180
+
+# ----------------------------------------------------------------------------------------------
+[verbose_log]
+# The server's log files, each at one name in `directory` (server.log, ai-players.log).
+# A file that reaches max_megabytes is trimmed to its newest half. Lines are written
+# from a buffer on their own thread, at most a second after they are logged, and all
+# of them at shutdown. All off by default.
+
+# default: false (Empyrean only)
+# Every line the console shows, also to server.log. `--log` on the command line turns
+# it on as well.
+server = false
+
+# default: false (Empyrean only)
+# What each AI Player is doing, to ai-players.log only: a line when that changes and
+# one for each AI Player every minute (level, place, vitals), its events, and its
+# conversations: what it heard, what Claude was asked and answered, what it said and
+# the commands it ran.
+ai_players = false
+
+# default: "logs" (Empyrean only)
+# The folder the log files go in, relative to the folder the server runs in.
+directory = "logs"
+
+# default: 20 (Empyrean only)
+# The largest each log file grows, in MB, before it is trimmed to its newest half.
+# 0 for no limit.
+max_megabytes = 20
+
+# default: 64 (Empyrean only)
+# The server log's write buffer, in KB: lines are written when it fills, or a second
+# after the first.
+server_buffer_kilobytes = 64
+
+# default: 256 (Empyrean only)
+# The AI Players' log's write buffer, in KB.
+ai_players_buffer_kilobytes = 256
+
+# ----------------------------------------------------------------------------------------------
 [portal_storms]
 # Portal storms move players out of a crowded landblock: past the threshold a storm brews,
 # then is imminent, then moves one player outdoors to the middle of a neighboring landblock

@@ -106,4 +106,7 @@ impl GameMessageOpcode {
     pub const WorldPlaces: Self = Self(0xF7F2);
     /// Not ACE (V597): `0xF7F3`, one part of a record too long for one `0xF7E2`.
     pub const DDD_DataPart: Self = Self(0xF7F3);
+    /// Not ACE: every message only Pyreal and Empyrean read, told apart by a 16-bit sub-opcode
+    /// (`dereth_protocol::extensions`).
+    pub const Py: Self = Self(0x5950_0000);
 }

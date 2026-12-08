@@ -662,6 +662,237 @@ pub const SECTIONS: &[Section] = &[
         ],
     },
     Section {
+        toml: &["ai_players"],
+        ace: &["AiPlayers"],
+        array: false,
+        help: "AI Players: server-controlled characters that log in near real players, fill towns and\n\
+               hunt the land around them. Switched on and off with @aiplayers (the ai_players_enabled\n\
+               property), not here.",
+        keys: &[
+            e(
+                "leave_after_seconds",
+                "LeaveAfterSeconds",
+                "Seconds an AI Player stays once no real player is within 6 km.",
+            ),
+            e(
+                "leave_when_empty_seconds",
+                "LeaveWhenEmptySeconds",
+                "Seconds after the last real player goes offline that every AI Player but the\n\
+                 Advocates leaves.",
+            ),
+            e(
+                "max_total",
+                "MaxTotal",
+                "The most AI Players in the world at once.",
+            ),
+            e(
+                "fade_from_players",
+                "FadeFromPlayers",
+                "Past this many real players online, each one more takes one AI Player away, one at a\n\
+                 time.",
+            ),
+            e(
+                "town_levels",
+                "TownLevels",
+                "Town levels over the ones worked out from the land, as \"Holtburg=5, Arwic=12\".",
+            ),
+            e(
+                "max_companions",
+                "MaxCompanions",
+                "The most AI Players one real player may have following them or in their fellowship.",
+            ),
+            e(
+                "escort_minutes",
+                "EscortMinutes",
+                "Minutes an AI Player more than 10 levels above a player escorts them (heals and buffs,\n\
+                 no fighting) before it goes back to town.",
+            ),
+            e(
+                "advocates",
+                "Advocates",
+                "Whether an Advocate stands in every hub and town of the era at all times, from\n\
+                 start-up, whether or not AI Players are on or anyone is near.",
+            ),
+            e(
+                "trade_enabled",
+                "TradeEnabled",
+                "Whether real players may trade with AI Players through the secure-trade window.",
+            ),
+            e(
+                "trade_sell_percent",
+                "TradeSellPercent",
+                "What an AI Player asks for its goods, in percent of their value.",
+            ),
+            e(
+                "trade_buy_percent",
+                "TradeBuyPercent",
+                "What an AI Player counts goods it takes for, in percent of their value. Keep it below\n\
+                 trade_upgrade_percent and both below trade_sell_percent.",
+            ),
+            e(
+                "trade_upgrade_percent",
+                "TradeUpgradePercent",
+                "What an AI Player counts gear it can use and that beats its own for, in percent of its\n\
+                 value (one piece a slot until it restocks).",
+            ),
+            e(
+                "advocate_posts",
+                "AdvocatePosts",
+                "Where Advocates stand, over the spots worked out from each town, as\n\
+                 \"Holtburg=42.1N 33.6E, Shoushi=33.5S 72.8E\".",
+            ),
+            e(
+                "advocate_greeting",
+                "AdvocateGreeting",
+                "Whether an Advocate greets each real player by tell the first time they come within\n\
+                 15 m (once per player and server run).",
+            ),
+            e(
+                "town_hunt_minutes",
+                "TownHuntMinutes",
+                "Minutes between an AI Player's turns in town and out hunting: about this often one in\n\
+                 town that fights walks out to hunt and a hunter walks back. 0 keeps each where it is.",
+            ),
+            e(
+                "advocate_max_grant_level",
+                "AdvocateMaxGrantLevel",
+                "The highest level an Advocate raises a real player to when they ask, by granting the\n\
+                 experience. Advocates don't offer it. 0 for none.",
+            ),
+            e(
+                "advocate_max_buff_level",
+                "AdvocateMaxBuffLevel",
+                "The highest spell level an Advocate buffs a player standing within 10 m with when\n\
+                 asked, applied at once without casting: level 5 spells in starter towns, 6 in\n\
+                 others, 7 in the hardest where the world has them. 0 for none.",
+            ),
+        ],
+    },
+    Section {
+        toml: &["ai_chat"],
+        ace: &["AiChat"],
+        array: false,
+        help: "AI Players who talk: a real player's tell to an AI Player, a say meant for one nearby, or\n\
+               a fellowship line is answered through Claude, in character, and the AI Player follows,\n\
+               waits or carries on when asked. Needs a Claude API key from the Claude Console.",
+        keys: &[
+            e("enabled", "Enabled", "Whether AI Players answer real players."),
+            Key {
+                unset: "\"sk-ant-...\"",
+                ..e(
+                    "api_key",
+                    "ApiKey",
+                    "The Claude API key. Unset reads ANTHROPIC_API_KEY from the environment, which keeps\n\
+                     the key out of this file.",
+                )
+            },
+            e("model", "Model", "The Claude model that answers."),
+            Key {
+                unset: "\"ai-chat-prompt.md\"",
+                ..e(
+                    "prompt_file",
+                    "PromptFile",
+                    "A file whose text replaces the built-in lore and persona prompt, relative to the\n\
+                     folder the server runs in. Unset uses the built-in one.",
+                )
+            },
+            e(
+                "per_player_seconds",
+                "PerPlayerSeconds",
+                "The fewest seconds between one real player's messages that are answered.",
+            ),
+            e(
+                "trade_channel",
+                "TradeChannel",
+                "Whether AI Players overhear the Trade chat room: one with what an advert wants, or\n\
+                 coin for what it sells, answers by tell and asks the player to come to it.",
+            ),
+            e(
+                "daily_token_limit",
+                "DailyTokenLimit",
+                "Tokens a day (UTC) at most, counted as input tokens: a cache write is 1.25, a cache\n\
+                 read 0.1 and an output token 5. Past it AI Players don't answer until the next day.\n\
+                 0 for no limit.",
+            ),
+            Key {
+                unset: "\"advocate-notes.md\"",
+                ..e(
+                    "advocate_notes_file",
+                    "AdvocateNotesFile",
+                    "A file whose text is added to every Advocate's briefing on the server and world,\n\
+                     relative to the folder the server runs in. Unset adds nothing.",
+                )
+            },
+            Key {
+                unset: "\"accppwiki-export/kb\"",
+                ..e(
+                    "wiki_dir",
+                    "WikiDir",
+                    "The wiki knowledge base directory (`kb`, made by the wiki export's\n\
+                     tools/build_kb.py), relative to the folder the server runs in. Advocates get\n\
+                     the passages that match a question, and their town's quests and dungeons.\n\
+                     Unset for none.",
+                )
+            },
+            e(
+                "remark_seconds",
+                "RemarkSeconds",
+                "Seconds on average between an AI Player's remarks to a real player's fellowship it is\n\
+                 in, unasked, about what just happened: a tough kill, a dungeon, a level, a close\n\
+                 call. The gaps are random, at least half of this, and two AI Players of a fellowship\n\
+                 keep 30 seconds apart. Only with something to say, and counted against\n\
+                 daily_token_limit. 0 for none.",
+            ),
+        ],
+    },
+    Section {
+        toml: &["verbose_log"],
+        ace: &["VerboseLog"],
+        array: false,
+        help: "The server's log files, each at one name in `directory` (server.log, ai-players.log).\n\
+               A file that reaches max_megabytes is trimmed to its newest half. Lines are written\n\
+               from a buffer on their own thread, at most a second after they are logged, and all\n\
+               of them at shutdown. All off by default.",
+        keys: &[
+            e(
+                "server",
+                "Server",
+                "Every line the console shows, also to server.log. `--log` on the command line turns\n\
+                 it on as well.",
+            ),
+            e(
+                "ai_players",
+                "AiPlayers",
+                "What each AI Player is doing, to ai-players.log only: a line when that changes and\n\
+                 one for each AI Player every minute (level, place, vitals), its events, and its\n\
+                 conversations: what it heard, what Claude was asked and answered, what it said and\n\
+                 the commands it ran.",
+            ),
+            e(
+                "directory",
+                "Directory",
+                "The folder the log files go in, relative to the folder the server runs in.",
+            ),
+            e(
+                "max_megabytes",
+                "MaxMegabytes",
+                "The largest each log file grows, in MB, before it is trimmed to its newest half.\n\
+                 0 for no limit.",
+            ),
+            e(
+                "server_buffer_kilobytes",
+                "ServerBufferKilobytes",
+                "The server log's write buffer, in KB: lines are written when it fills, or a second\n\
+                 after the first.",
+            ),
+            e(
+                "ai_players_buffer_kilobytes",
+                "AiPlayersBufferKilobytes",
+                "The AI Players' log's write buffer, in KB.",
+            ),
+        ],
+    },
+    Section {
         toml: &["portal_storms"],
         ace: &["PortalStorms"],
         array: false,

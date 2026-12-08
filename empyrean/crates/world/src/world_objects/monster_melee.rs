@@ -151,9 +151,11 @@ pub fn melee_attack(w: &mut World, this: ObjectGuid) -> f32 {
                 return;
             };
             let target_dead = w.objects.get(target).is_none_or(monster_combat::is_dead);
+            // Not ACE's: no strike lands on an AI Player just come into the world.
             if monster_combat::attack_target(w, this).is_none()
                 || monster_combat::is_dead(me)
                 || target_dead
+                || crate::ai_players::untouchable(w, target.full())
             {
                 return;
             }

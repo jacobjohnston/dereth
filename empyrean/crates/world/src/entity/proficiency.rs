@@ -126,6 +126,11 @@ pub fn on_success_use(w: &mut World, player: ObjectGuid, skill: CreatureSkill, d
             o.wo.world_object_database.changes_detected = true;
         }
 
+        // Not ACE: an AI Player stays the level it was made, so use raises none of its skills.
+        if crate::ai_players::is_ai_player(w, player.full()) {
+            return;
+        }
+
         if player_xp::is_max_level(w, player) {
             return;
         }

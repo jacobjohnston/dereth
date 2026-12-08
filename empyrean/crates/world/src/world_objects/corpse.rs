@@ -370,6 +370,13 @@ pub fn has_permission(w: &mut World, this: ObjectGuid, player: ObjectGuid) -> bo
         return true;
     }
 
+    // Not ACE: what an AI Player in a fellowship kills is its fellows' to loot.
+    if killer_id.is_some_and(|k| crate::ai_players::is_ai_player(w, k))
+        && player_same_fellowship(w, player, ObjectGuid::new(killer_id.unwrap_or(0)))
+    {
+        return true;
+    }
+
     // players in the same fellowship as the killer w/ loot sharing enabled except if corpse generates a rare
     if player_fellowship_share_loot(w, player) {
         let online_player =
@@ -384,6 +391,13 @@ pub fn has_permission(w: &mut World, this: ObjectGuid, player: ObjectGuid) -> bo
         }
     }
     false
+}
+
+/// Not ACE: anyone may loot it now (its killer, an AI Player, is gone without looting it).
+pub fn open_to_all(w: &mut World, this: ObjectGuid) {
+    if w.objects.get(this).is_some() {
+        fields_mut(w, this).is_looted = true;
+    }
 }
 
 // ACE: Corpse.IsLooted

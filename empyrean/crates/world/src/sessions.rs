@@ -120,6 +120,8 @@ pub struct SessionData {
     /// Not ACE: this session's client sent the old extensions handshake (`0xF7F8`), so it is an
     /// older Pyreal, told once in the world to update.
     pub old_pyreal: bool,
+    /// Not ACE: what this session's client last said of its automation (Py `0x0006`).
+    pub automation: Option<crate::automation_status::Reported>,
 }
 
 impl Default for SessionData {
@@ -157,6 +159,7 @@ impl Default for SessionData {
             extensions: Vec::new(),
             py_version: None,
             old_pyreal: false,
+            automation: None,
         }
     }
 }
@@ -357,6 +360,8 @@ pub fn log_off_player(w: &mut World, session: SessionId, force_immediate: bool) 
     let Some(player) = w.sessions.player(session) else {
         return;
     };
+    // Not ACE: the automation its client said was running has stopped.
+    crate::automation_status::logged_out(w, session);
 
     // Character database objects are not cached. Each session gets a new character entity and dbContext from ShardDatabase.
     // To ensure the latest version of the character is saved before any new logins pull these records again, we queue a save here if necessary, at the instant logoff is requested.

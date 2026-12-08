@@ -16,6 +16,7 @@ pub mod cell_landblock;
 pub mod clothing_table;
 pub mod combat_maneuver_table;
 pub mod palette_set;
+pub mod render_data;
 pub mod sex_cg;
 pub mod skill_table;
 pub mod spell_table;

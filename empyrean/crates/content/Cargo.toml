@@ -21,6 +21,8 @@ empyrean-entity.workspace = true
 empyrean-store.workspace = true
 # The treasure kinds and types a world's own loot pools name (`loot_pools`).
 empyrean-tables.workspace = true
+# Not ACE: a world's places (its portals, towns and landmarks) are read from the content.
+dereth-world-places.workspace = true
 thiserror.workspace = true
 log.workspace = true
 serde_json.workspace = true

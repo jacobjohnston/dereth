@@ -3133,6 +3133,7 @@ name = "empyrean-content"
 version = "0.7.0"
 dependencies = [
  "blake3",
+ "dereth-world-places",
  "empyrean-common",
  "empyrean-entity",
  "empyrean-store",

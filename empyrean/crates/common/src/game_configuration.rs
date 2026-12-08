@@ -128,6 +128,12 @@ pub struct GameConfiguration {
     /// DIVERGE: an extra key; ACE publishes no portal table.
     #[serde(rename = "PublishPortals")]
     pub publish_portals: bool,
+    /// Not ACE: whether the status endpoint also serves `GET /weenies`, every weenie the world can
+    /// make with its class id, class name, kinds, level, icon and name, for administrators' clients
+    /// that spawn by name (default false).
+    /// DIVERGE: an extra key; ACE publishes no weenie list.
+    #[serde(rename = "PublishWeenies")]
+    pub publish_weenies: bool,
 
     /// Not ACE: whether the server reads console commands from its standard input (default true).
     /// DIVERGE: ACE turns its console off with the environment variable `ACE_NONINTERACTIVE_CONSOLE`.
@@ -235,6 +241,7 @@ impl Default for GameConfiguration {
             status_address: String::new(),
             status_public_url: String::new(),
             publish_portals: false,
+            publish_weenies: false,
             interactive_console: true,
             watchdog_seconds: 300,
             admin_channel: true,

@@ -520,20 +520,21 @@ pub fn goods_classes(w: &World) -> BTreeMap<&'static str, u32> {
                 .flat_map(|b| b.goods.iter().map(|(n, _, _)| *n))
                 .collect();
             let mut out = BTreeMap::new();
-            for weenie in w.content.get_all_weenies() {
+            // Read past the weenie cache, which a whole read fills with every weenie.
+            w.content.for_each_weenie(&mut |weenie| {
                 let Some(name) = weenie
                     .weenie_properties_string
                     .iter()
                     .find(|p| p.r#type == PropertyString::Name.0)
                     .map(|p| p.value.clone())
                 else {
-                    continue;
+                    return;
                 };
                 if let Some(n) = names.iter().find(|n| **n == name) {
                     let class = out.entry(*n).or_insert(weenie.class_id);
                     *class = (*class).min(weenie.class_id);
                 }
-            }
+            });
             out
         })
         .clone()

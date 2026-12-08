@@ -1392,6 +1392,8 @@ pub mod default_property_manager {
         ("server_motion_correction", true, "With player_server_movement on, the server moves a player's body to each position report through the world's collision, as retail's did, and sends a player whose report it cannot reach back to where it stopped. If FALSE, every report is taken."),
         // Not ACE's (V-server-quests): a quest only a server's first players may do, once for each character.
         ("first_on_server_per_character", false, "(non-ACE function) If enabled, a quest that only the first players on the server may do can be done once by each character instead. For small servers."),
+        // Not ACE's (local, V600): the world updates less often while no one is on.
+        ("idle_world_slowdown", true, "With no one connected, the world updates 10 times a second after 2 minutes and once a second after 5. It updates 60 times a second again as soon as anyone connects. If FALSE, it always updates 60 times a second."),
         // Not ACE's: AI Players (see `crate::ai_players`).
         ("ai_players_enabled", false, "if TRUE, server-controlled AI Players log in near real players"),
     ];

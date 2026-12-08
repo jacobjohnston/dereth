@@ -432,6 +432,7 @@ pub fn send_final_log_off_messages(w: &mut World, session: SessionId) {
             let msg = game_message_character_list(w, &s.characters, s);
             enqueue_send(w, session, msg);
         }
+        crate::character_looks::send(w, session);
 
         let server_name_message = game_message_server_name(
             &config_server_world_name(),

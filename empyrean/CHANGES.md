@@ -15,6 +15,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 ## Unreleased
 - The messages only Pyreal reads (AI fellows, Advocate waypoints and journal notes) now share one message type with a version, so a world can tell an older Pyreal to update.
 - Pyreal clients tell the server which automation features they run and whether the player is at the keyboard. Each start and stop is logged, and staff see it with @automation.
+- Pyreal clients are sent how each character on the account looks at character select, so every character shows there, including ones never played in Pyreal.
 
 ## 0.4.2 (2026-12-03)
 - New Dereth servers take any land of the world's format, not one exact build.

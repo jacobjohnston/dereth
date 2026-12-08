@@ -726,3 +726,109 @@ fn player_enter_world_loads_the_possessions_then_enqueues_do_player_enter_world(
     wm::run_shard_callbacks(&mut w);
     assert_eq!(w.world_manager.action_queue.len(), 0);
 }
+
+/// The Py character looks sent since the capture began.
+fn looks_sent() -> Vec<dereth_protocol::extensions::CharacterLooks> {
+    use dereth_protocol::extensions::{sub, sub_opcode};
+    empyrean_world::network::game_messages::game_message::take_sent()
+        .iter()
+        .filter(|(_, _, b)| {
+            b[..4] == 0x5950_0000u32.to_le_bytes()
+                && sub_opcode(&b[4..]) == Some(sub::CHARACTER_LOOKS)
+        })
+        .map(|(_, _, b)| dereth_protocol::read_body(&b[4..]).expect("decodes"))
+        .collect()
+}
+
+#[test]
+fn a_client_with_character_looks_is_sent_each_characters_look_and_nothing_is_left_in_the_world() {
+    use dereth_protocol::extensions::CHARACTER_LOOKS;
+    use empyrean_entity::enums::{PropertyDataId, PropertyInstanceId};
+    let (mut w, _, acct) = seeded();
+    let item = 0x8000_0001;
+    {
+        let b = &mut w
+            .player_manager
+            .offline_players
+            .get_mut(&ALPHA)
+            .expect("offline")
+            .biota;
+        b.set_property(PropertyDataId::Setup, 0x0200_0001);
+        b.set_property(PropertyDataId::MotionTable, 0x0900_0001);
+        b.set_property(PropertyInt::Level, 42);
+        b.set_property(PropertyInt::HeritageGroup, 2);
+    }
+    let mut worn = empyrean_entity::Biota {
+        id: item,
+        weenie_class_id: 2,
+        weenie_type: WeenieType::Generic,
+        ..Default::default()
+    };
+    worn.set_property(PropertyInstanceId::Wielder, ALPHA);
+    worn.set_property(PropertyString::Name, "Cap".to_owned());
+    assert!(w.shard.base_database().save_biota(&mut worn, false));
+    assert_eq!(
+        w.shard
+            .base_database()
+            .get_wielded_items_in_parallel(ALPHA)
+            .len(),
+        1,
+        "Alpha wears the cap"
+    );
+    let characters: Vec<CharacterSummary> = [ALPHA, BRAVO]
+        .into_iter()
+        .map(|g| {
+            w.shard
+                .base_database()
+                .get_character_stub_by_guid(g)
+                .expect("stub")
+        })
+        .collect();
+    w.sessions.insert(
+        S,
+        SessionData {
+            account_id: acct,
+            characters,
+            extensions: vec![CHARACTER_LOOKS],
+            ..Default::default()
+        },
+    );
+    empyrean_world::network::game_messages::game_message::start_capture();
+    empyrean_world::character_looks::send(&mut w, S);
+    wm::run_shard_callbacks(&mut w);
+    empyrean_world::entity::actions::action_queue::run_actions(
+        &mut w,
+        empyrean_world::entity::actions::i_actor::Actor::World,
+    );
+    let sent = looks_sent();
+    assert_eq!(sent.len(), 1, "one message for the whole list");
+    let guids: Vec<u32> = sent[0].looks.iter().map(|l| l.guid).collect();
+    assert_eq!(guids, [ALPHA, BRAVO]);
+    let alpha = &sent[0].looks[0];
+    assert_eq!(
+        (alpha.setup, alpha.motion_table, alpha.level, alpha.heritage),
+        (0x0200_0001, 0x0900_0001, 42, 2)
+    );
+    for g in [ALPHA, BRAVO, item] {
+        assert!(!w.objects.contains(ObjectGuid::new(g)), "0x{g:08X} left");
+    }
+    assert!(pm::get_offline_player(&w, ALPHA).is_some(), "still offline");
+
+    // A client that did not agree to them, or one whose character entered meanwhile, gets none.
+    w.sessions.get_mut(S).expect("session").extensions.clear();
+    empyrean_world::character_looks::send(&mut w, S);
+    wm::run_shard_callbacks(&mut w);
+    assert!(looks_sent().is_empty());
+    w.sessions.get_mut(S).expect("session").extensions = vec![CHARACTER_LOOKS];
+    empyrean_world::character_looks::send(&mut w, S);
+    w.sessions
+        .get_mut(S)
+        .expect("session")
+        .set_player(Some(ObjectGuid::new(ALPHA)));
+    wm::run_shard_callbacks(&mut w);
+    empyrean_world::entity::actions::action_queue::run_actions(
+        &mut w,
+        empyrean_world::entity::actions::i_actor::Actor::World,
+    );
+    assert!(looks_sent().is_empty());
+}

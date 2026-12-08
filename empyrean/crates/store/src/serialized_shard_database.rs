@@ -42,6 +42,9 @@ pub const MERGE_LIMIT: usize = 64;
 /// A callback the world runs, with the job's result.
 pub type Callback<W, R> = Box<dyn FnOnce(&mut W, R) + Send>;
 
+/// Each character's id with its wielded items.
+pub type WieldedOf = Vec<(u32, Vec<Biota>)>;
+
 /// A finished job's world-side half.
 pub type Completed<W> = Box<dyn FnOnce(&mut W) + Send>;
 
@@ -605,6 +608,19 @@ impl<W: 'static> ShardHandle<W> {
         callback: Option<Callback<W, PossessedBiotas>>,
     ) {
         self.read(move |db| db.get_possessed_biotas_in_parallel(id), callback);
+    }
+
+    /// Not ACE: each character's wielded items, read in one job (the looks sent at character
+    /// select).
+    pub fn get_wielded_items_of(&self, ids: Vec<u32>, callback: Option<Callback<W, WieldedOf>>) {
+        self.read(
+            move |db| {
+                ids.into_iter()
+                    .map(|id| (id, db.get_wielded_items_in_parallel(id)))
+                    .collect()
+            },
+            callback,
+        );
     }
 
     // ACE: SerializedShardDatabase.GetInventoryInParallel

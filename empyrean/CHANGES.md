@@ -13,6 +13,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 ([`RELEASING.md`](RELEASING.md)).
 
 ## Unreleased
+- Fixed players being sent back at the door of a house they may enter, and the log filling with prepare_mover warnings.
 
 ## 0.6.3 (2026-12-24)
 

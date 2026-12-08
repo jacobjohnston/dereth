@@ -1050,6 +1050,8 @@ pub mod default_property_manager {
         ("server_motion_correction", true, "With player_server_movement on, the server moves a player's body to each position report through the world's collision, as retail's did, and sends a player whose report it cannot reach back to where it stopped. If FALSE, every report is taken."),
         // Not ACE's: AI Players (see `crate::ai_players`).
         ("ai_players_enabled", false, "if TRUE, server-controlled AI Players log in near real players"),
+        // Not ACE's (local, V599): idle monsters stroll round their spawn.
+        ("monster_wander", false, "Idle monsters now and then walk to a random spot round their spawn and back, in landblocks where players are. A monster in a group stays home while one of the group goes out as its scout, and a scout that finds a player calls the group. Not ACE's or retail's; off by default."),
     ];
 
     /// Not ACE's: the long options this server adds to ACE's, each a deliberate divergence, loaded
@@ -1065,6 +1067,32 @@ pub mod default_property_manager {
             "new_accounts_per_address_per_day",
             5,
             "the number of accounts one address may create automatically in a day; 0 = no limit",
+        ),
+        // Not ACE's (local, V599): the monster_wander tunables.
+        (
+            "monster_wander_radius",
+            35,
+            "With monster_wander on, how far in metres a lone monster or a group's scout may wander from its spawn. A monster whose home radius is smaller keeps within that.",
+        ),
+        (
+            "monster_wander_group_radius",
+            2,
+            "With monster_wander on, how far in metres a monster in a group that is not its scout may shuffle from its spawn.",
+        ),
+        (
+            "monster_wander_pause_min",
+            10,
+            "With monster_wander on, the shortest pause in seconds a monster takes at home between wanders.",
+        ),
+        (
+            "monster_wander_pause_max",
+            40,
+            "With monster_wander on, the longest pause in seconds a monster takes at home between wanders.",
+        ),
+        (
+            "monster_wander_call_delay_ms",
+            1500,
+            "With monster_wander on, how long in milliseconds a scout takes to call its group after it notices a player. A scout killed before then calls nobody.",
         ),
     ];
 

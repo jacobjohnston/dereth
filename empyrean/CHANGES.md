@@ -16,6 +16,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 - `set-characterplus <character> [on|off]` puts the + before a character's name, or takes it away.
 - Worlds that publish their places also publish map marks at `/marks`: houses, dungeons and what they hold, and where creatures spawn.
 - The messages only Pyreal reads (AI fellows, Advocate waypoints and journal notes) now share one message type with a version, so a world can tell an older Pyreal to update.
+- A new server option, `monster_wander` (off by default), lets idle monsters walk round their spawn, with groups sending out one scout at a time that calls the rest when it finds a player.
 
 ## 0.4.2 (2026-12-03)
 - New Dereth servers take any land of the world's format, not one exact build.

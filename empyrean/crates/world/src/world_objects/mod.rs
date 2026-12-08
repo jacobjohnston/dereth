@@ -73,6 +73,7 @@ pub mod monster_missile;
 pub mod monster_navigation;
 pub mod monster_properties;
 pub mod monster_tick;
+pub mod monster_wander;
 pub mod pet;
 pub mod pet_device;
 pub mod pet_monster;

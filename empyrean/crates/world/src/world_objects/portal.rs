@@ -128,6 +128,11 @@ pub fn portal_on_collide_object_player(
     this: empyrean_entity::ObjectGuid,
     player: empyrean_entity::ObjectGuid,
 ) {
+    // Not ACE: an AI Player goes through a portal only when the server sends it, never by
+    // walking into one.
+    if crate::ai_players::is_ai_player(w, player.full()) {
+        return;
+    }
     crate::dispatch::on_activate::on_activate(w, this, player);
 }
 
@@ -379,6 +384,8 @@ pub fn portal_act_on_use(
         return;
     }
     let player = activator;
+    // Not ACE: AI fellows follow their player through the portal they used.
+    crate::ai_players::travel::portal_used(w, this, player);
 
     let portal = w.objects.get(this).expect("ACE: this is null");
     let mut portal_dest = Position::from_position(

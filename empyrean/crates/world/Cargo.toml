@@ -34,6 +34,9 @@ dereth-world-data.workspace = true
 dereth-terrain.workspace = true
 dereth-scenery.workspace = true
 dereth-landscape.workspace = true
+# AI Players' routes: the client's route planner, and the world's towns and portals.
+dereth-navigation.workspace = true
+dereth-world-places.workspace = true
 empyrean-entity.workspace = true
 empyrean-tables.workspace = true
 empyrean-content.workspace = true
@@ -49,6 +52,9 @@ dereth-network-protocol.workspace = true
 serde = { workspace = true, features = ["rc"] }
 # Not ACE: the random keys the network's directory knows allegiances by.
 getrandom.workspace = true
+# Not ACE: AI Players talk through the Claude API.
+serde_json.workspace = true
+ureq = { version = "3", default-features = false, features = ["rustls"] }
 
 [dev-dependencies]
 dereth-client-net = { workspace = true, features = ["test-support"] }

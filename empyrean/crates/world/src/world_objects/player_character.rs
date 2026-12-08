@@ -245,6 +245,13 @@ pub fn handle_action_add_friend(w: &mut World, this: ObjectGuid, friend_name: &s
     // get friend player info
     let (friend, _) = player_manager::find_by_name(w, friend_name);
 
+    // Not ACE: an AI Player is no one's friend.
+    if let Some(f) = friend {
+        if crate::ai_players::turn_away(w, this, f.guid().full(), "be added as a friend") {
+            return;
+        }
+    }
+
     // DIVERGE: V539, a name no character has is answered as a transient message, "That character
     // does not exist.", and one already listed with the error naming it; ACE says both in chat,
     // "That character does not exist" and "That character is already in your friends list".

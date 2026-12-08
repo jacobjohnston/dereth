@@ -695,7 +695,6 @@ fn make_sight_object(w: &mut World) -> PhysHandle {
 }
 
 /// Returns TRUE if this object has direct line-of-sight visibility to input object.
-// DIVERGE: ACE sets `SightObj.ProjectileTarget` for the sweep; the shared crate's transition has no projectile-target filter (V1).
 // ACE: WorldObject.IsDirectVisible
 pub fn is_direct_visible(w: &mut World, this: ObjectGuid, wo: ObjectGuid) -> bool {
     use crate::physics::phys_ext;
@@ -749,6 +748,9 @@ pub fn is_direct_visible(w: &mut World, this: ObjectGuid, wo: ObjectGuid) -> boo
     if let Some(o) = w.physics.get_mut(sight_obj) {
         o.cell = cur_cell;
     }
+
+    // SightObj.ProjectileTarget = wo.PhysicsObj
+    phys_ext::set_projectile_target(w, sight_obj, Some(target));
 
     // perform line of sight test
     let transition = w

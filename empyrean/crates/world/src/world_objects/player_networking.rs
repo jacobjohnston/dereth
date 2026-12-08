@@ -179,6 +179,8 @@ pub fn player_enter_world(w: &mut World, this: ObjectGuid) {
     //SendPropertyUpdatesAndOverrides();
 
     crate::world_objects::spell_potency::on_enter_world(w, this);
+    // Not ACE: an older Pyreal is told to update (Py, `0x59500000`).
+    crate::py::on_enter_world(w, this);
 
     // DIVERGE: V498, a world with no rooms in use says nothing of them.
     if crate::federation::chat_rooms_in_use(w) {

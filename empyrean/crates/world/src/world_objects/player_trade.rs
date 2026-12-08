@@ -221,6 +221,10 @@ pub fn handle_action_open_trade_negotiations(
     let Some(trade_partner) = player_manager::get_online_player(w, trade_partner_guid) else {
         return;
     };
+    // Not ACE: an AI Player that can't take part says so.
+    if initiator && crate::ai_players::trade::turned_away(w, this, trade_partner_guid) {
+        return;
+    }
 
     //Check to see if potential trading partner is an Olthoi player
     if initiator && is_olthoi_player(w, trade_partner) {
@@ -296,6 +300,9 @@ pub fn handle_action_open_trade_negotiations(
         send_event(w, this, |d| {
             game_event_register_trade(d, trade_partner, trade_partner)
         });
+
+        // Not ACE: an AI Player of the two takes up its side.
+        crate::ai_players::trade::opened(w, this, trade_partner);
     }
 }
 
@@ -326,6 +333,8 @@ pub fn handle_action_close_trade_negotiations(
         end_trade_reason
     };
     send_event(w, this, |d| game_event_close_trade(d, reason));
+    // Not ACE.
+    crate::ai_players::trade::closed(w, this);
 }
 
 // ACE: Player.HandleActionAddToTrade
@@ -350,6 +359,8 @@ pub fn handle_action_add_to_trade(
     };
 
     fields_mut(w, target).trade_accepted = false;
+    // Not ACE: an AI Player of the two looks again.
+    crate::ai_players::trade::changed(w, this);
 
     let Some(wo) = get_inventory_or_equipped_item(w, this, ObjectGuid::new(item_guid)) else {
         return;
@@ -420,6 +431,8 @@ pub fn handle_action_reset_trade(w: &mut World, this: ObjectGuid, who_reset: Obj
     f.trade_accepted = false;
 
     send_event(w, this, |d| game_event_reset_trade(d, who_reset));
+    // Not ACE.
+    crate::ai_players::trade::changed(w, this);
 }
 
 // ACE: Player.ClearTradeAcceptance
@@ -451,7 +464,15 @@ pub fn handle_action_accept_trade(w: &mut World, this: ObjectGuid) {
     transient(w, target, &text);
 
     if fields(w, target).trade_accepted {
+        // Not ACE: an AI Player's deal is checked again as it completes; one it fails is declined.
+        if let Some(bot) = crate::ai_players::trade::refuses(w, this, target) {
+            decline_trade(w, bot);
+            return;
+        }
         finalize_trade(w, this, target);
+    } else {
+        // Not ACE: an AI Player partner looks again.
+        crate::ai_players::trade::changed(w, this);
     }
 }
 
@@ -537,6 +558,9 @@ fn finalize_trade(w: &mut World, this: ObjectGuid, target: ObjectGuid) {
         .and_then(|o| o.current_landblock)
         .expect("ACE: CurrentLandblock is null (NullReferenceException in ActionChain)");
 
+    // Not ACE: what each side gets, for an AI Player's journal.
+    let (this_got, target_got) = (my_escrow.clone(), target_escrow.clone());
+
     let mut action_chain = ActionChain::new();
     action_chain.add_delay_seconds(w, 0.5);
     action_chain.add_action(Actor::Landblock(current_landblock), move |w: &mut World| {
@@ -582,6 +606,9 @@ fn finalize_trade(w: &mut World, this: ObjectGuid, target: ObjectGuid) {
 
         handle_action_reset_trade(w, this, this);
         handle_action_reset_trade(w, target, target);
+
+        // Not ACE.
+        crate::ai_players::trade::traded(w, this, target, &this_got, &target_got);
     });
 
     action_chain.enqueue_chain(w);

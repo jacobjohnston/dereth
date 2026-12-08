@@ -101,6 +101,14 @@ pub fn activate_links(
             false,
         )));
         let child = wo.guid;
+        // Not ACE: a copy left in the store on no landblock and held by no one is stale; the new one
+        // takes its place.
+        if w.objects.get(child).is_some_and(|o| {
+            o.current_landblock.is_none() && o.container_id().is_none() && o.wielder_id().is_none()
+        }) {
+            log::warn!("ActivateLinks: linked object 0x{child} was left in the store with no landblock; replaced");
+            w.objects.remove(child);
+        }
         if let Err(dup) = w.objects.insert(wo) {
             log::error!("ActivateLinks: linked object 0x{} is already in the world; the new copy is dropped", dup.guid);
             continue;

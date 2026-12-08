@@ -240,7 +240,12 @@ pub fn magic_attack(w: &mut World, this: ObjectGuid) {
     action_chain.add_action(Actor::Object(this), move |w| {
         let me_dead = w.objects.get(this).is_none_or(monster_combat::is_dead);
         let target_dead = w.objects.get(target).is_none_or(monster_combat::is_dead);
-        if me_dead || monster_combat::attack_target(w, this).is_none() || target_dead {
+        // Not ACE's: no spell is cast at an AI Player just come into the world.
+        if me_dead
+            || monster_combat::attack_target(w, this).is_none()
+            || target_dead
+            || crate::ai_players::untouchable(w, target.full())
+        {
             return;
         }
 

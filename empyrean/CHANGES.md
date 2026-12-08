@@ -13,6 +13,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 ([`RELEASING.md`](RELEASING.md)).
 
 ## Unreleased
+- The messages only Pyreal reads (AI fellows, Advocate waypoints and journal notes) now share one message type with a version, so a world can tell an older Pyreal to update.
 
 ## 0.4.2 (2026-12-03)
 - New Dereth servers take any land of the world's format, not one exact build.

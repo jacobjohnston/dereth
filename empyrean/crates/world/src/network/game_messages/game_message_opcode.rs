@@ -104,4 +104,7 @@ impl GameMessageOpcode {
     pub const RecipeAnswer: Self = Self(0xF7F1);
     /// Not ACE (V578): the world's own places document.
     pub const WorldPlaces: Self = Self(0xF7F2);
+    /// Not ACE: every message only Pyreal and Empyrean read, told apart by a 16-bit sub-opcode
+    /// (`dereth_protocol::extensions`).
+    pub const Py: Self = Self(0x5950_0000);
 }

@@ -222,9 +222,11 @@ pub fn launch_missile(w: &mut World, this: ObjectGuid) {
 
         // Not ACE's (a fix, V325): nothing is fired at a target whose log-off
         // finished during the windup.
-        if let Some(attack_target) = monster_combat::attack_target(w, this)
-            .filter(|&t| !creature_missile::target_left_world(w, t))
-        {
+        // Not ACE's: nor at an AI Player just come into the world.
+        if let Some(attack_target) = monster_combat::attack_target(w, this).filter(|&t| {
+            !creature_missile::target_left_world(w, t)
+                && !crate::ai_players::untouchable(w, t.full())
+        }) {
             // DIVERGE: V518, a shot with little skill behind it can go wild.
             let velocity = creature_missile::scatter_if_wild(
                 w,

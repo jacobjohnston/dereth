@@ -41,8 +41,18 @@ fn alternate_bodies_keep_their_candidate_order_and_round_trip_gate() {
         (0xF653, &["LoginExecuteLogOff", "LoginExecuteLogOffRequest"]),
         (0x00A3, &["FellowshipQuitNotice", "FellowshipQuitRequest"]),
         (0xF7DE, &["CommunicationTurbineChat", "SendToRoomById"]),
+        (
+            0x5950_0000,
+            &[
+                "PyVersion",
+                "DerethExtensions",
+                "AiFellows",
+                "Waypoint",
+                "JournalEntry",
+            ],
+        ),
     ];
-    assert_eq!(table().values().map(Vec::len).sum::<usize>(), 204);
+    assert_eq!(table().values().map(Vec::len).sum::<usize>(), 209);
     for (opcode, expected) in cases {
         let names: Vec<_> = table()[opcode].iter().map(|(name, _)| *name).collect();
         assert_eq!(&names, expected);
@@ -58,6 +68,19 @@ fn alternate_bodies_keep_their_candidate_order_and_round_trip_gate() {
     assert_eq!(
         decode(&incoming(0xF7DE, &[1, 2, 3])).result,
         Ok("CommunicationTurbineChat")
+    );
+    // Py messages share one opcode; each reads only under its own sub-opcode.
+    let entry = dereth_protocol::write_blob(&dereth_protocol::extensions::JournalEntry {
+        from: 1,
+        from_name: "Advocate".to_owned(),
+        title: "Drudges".to_owned(),
+        text: "South of town.".to_owned(),
+        location: None,
+    })
+    .expect("encode");
+    assert_eq!(
+        decode(&incoming(0x5950_0000, &entry[4..])).result,
+        Ok("JournalEntry")
     );
     // The string reader accepts a single NUL as empty, but its writer emits length zero.
     let error = decode(&incoming(0x0004, &[1, 0, 0, 0])).result.unwrap_err();

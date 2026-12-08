@@ -776,8 +776,13 @@ fn unload_landblocks(w: &mut World) {
         // DIVERGE: V532, a landblock holding a player stays loaded and counts as active again:
         // ACE unloads it when only the player's own heartbeat, not yet run there, would have
         // kept it awake (a teleport into an idle landblock just before its unload).
+        // Not ACE: one holding only Advocates standing still stays loaded but dormant.
         if loaded && landblock::holds_player(w, landblock) {
-            landblock::set_active(w, landblock, false);
+            if landblock::holds_waking_player(w, landblock) {
+                landblock::set_active(w, landblock, false);
+            } else {
+                landblock::keep_loaded(w, landblock);
+            }
             continue;
         }
 

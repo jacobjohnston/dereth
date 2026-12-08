@@ -342,10 +342,18 @@ pub fn get_offline_player(w: &World, guid: u32) -> Option<&OfflinePlayer> {
     w.player_manager.offline_players.get(&guid)
 }
 
+/// Not ACE: a character name as typed, without an AI Player's `~` or an admin's `+`: every name
+/// lookup goes through this, so `~Name`, `+Name` and `Name` are one character.
+#[must_use]
+pub fn bare_name(name: &str) -> &str {
+    name.trim_start_matches([crate::ai_players::MARKER, '+'])
+}
+
 // ACE: PlayerManager.GetOfflinePlayer
 /// The `string` overload: the first offline player named `name` or `+name`, ignoring case.
 #[must_use]
 pub fn get_offline_player_by_name<'a>(w: &'a World, name: &str) -> Option<&'a OfflinePlayer> {
+    let name = bare_name(name);
     let admin = format!("+{name}");
 
     w.player_manager.offline_players.values().find(|p| {
@@ -407,6 +415,8 @@ pub fn get_online_player(w: &World, guid: u32) -> Option<ObjectGuid> {
 /// The `string` overload: the first online player named `name` or `+name`, ignoring case.
 #[must_use]
 pub fn get_online_player_by_name(w: &World, name: &str) -> Option<ObjectGuid> {
+    // Not ACE: an AI Player's marker, or an admin's `+` as their name is shown, names them too.
+    let name = bare_name(name);
     let admin = format!("+{name}");
 
     w.player_manager
@@ -414,7 +424,8 @@ pub fn get_online_player_by_name(w: &World, name: &str) -> Option<ObjectGuid> {
         .values()
         .find(|p| {
             let n = online_name(w, p.guid);
-            equals_ordinal_ignore_case(&n, name) || equals_ordinal_ignore_case(&n, &admin)
+            let n = n.trim_start_matches(crate::ai_players::MARKER);
+            equals_ordinal_ignore_case(n, name) || equals_ordinal_ignore_case(n, &admin)
         })
         .map(|p| p.guid)
 }
@@ -598,7 +609,7 @@ pub fn find_by_name(w: &World, name: &str) -> (Option<IPlayer>, bool) {
     let player = w
         .player_manager
         .player_names
-        .get(&OrdinalIgnoreCase(name.trim_start_matches('+').to_owned()))
+        .get(&OrdinalIgnoreCase(bare_name(name).to_owned()))
         .copied();
 
     let is_online = player.is_some_and(IPlayer::is_online);

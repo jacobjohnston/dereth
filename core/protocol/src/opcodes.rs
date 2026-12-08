@@ -826,6 +826,10 @@ op! {
         RECIPE_ANSWER = 0xF7F1;
         /// `0xF7F2` WorldPlaces: not a retail message ([`crate::admin::WorldPlaces`]).
         WORLD_PLACES = 0xF7F2;
+        /// `0x59500000` Py: not a retail message; every message only Pyreal and Empyrean read,
+        /// told apart by the 16-bit sub-opcode after it ([`crate::extensions::sub`]). Its high
+        /// word keeps it clear of every retail, ACE and Dereth opcode.
+        PY = 0x5950_0000;
     }
 }
 

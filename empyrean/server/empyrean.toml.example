@@ -112,6 +112,13 @@ status_public_url = ""
 # for clients' maps. Off by default; it needs status_address.
 publish_portals = false
 
+# default: false (Empyrean only)
+# Also serve GET /weenies on the status endpoint: every weenie the world can make,
+# with its class id, class name, kinds, level, icon and name, as a tab-separated list
+# that an administrator's client searches to spawn by name. Off by default; it needs
+# status_address.
+publish_weenies = false
+
 # default: true (Empyrean only)
 # Read console commands from standard input. Set it false when the server runs as a
 # service or in a container with no terminal.

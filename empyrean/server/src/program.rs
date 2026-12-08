@@ -1523,7 +1523,7 @@ fn start_bulk_patch(config: &MasterConfiguration, on_land: bool) {
 /// `server.publish_portals` on, it also serves `content`'s portal table, places and map marks,
 /// the places the world's own (its overlay folder's places document) when it has them, else marked
 /// as the world's own names when its era `era` names its own, and the marks telling rooms apart by
-/// `dats`.
+/// `dats`; with `server.publish_weenies` on, its weenie list.
 #[allow(clippy::too_many_arguments)]
 fn start_status_endpoint(
     options: &Options,
@@ -1594,17 +1594,23 @@ fn start_status_endpoint(
             era,
         )
     });
-    let publishing = portals.is_some();
-    match status_endpoint::start(addr, allowed_origins, portals, snapshot) {
+    let weenies = config.server.publish_weenies.then(|| {
+        empyrean_server::weenie_list::WeenieList::new(
+            &config.server.world_name,
+            Arc::clone(content),
+        )
+    });
+    let lists = match (portals.is_some(), weenies.is_some()) {
+        (true, true) => ", /health, /portals, /places, /marks and /weenies",
+        (true, false) => ", /health, /portals, /places and /marks",
+        (false, true) => ", /health and /weenies",
+        (false, false) => " and /health",
+    };
+    match status_endpoint::start(addr, allowed_origins, portals, weenies, snapshot) {
         Ok(endpoint) => {
             log::info!(
-                "Status endpoint: http://{}/status{}",
+                "Status endpoint: http://{}/status{lists}",
                 endpoint.local_addr(),
-                if publishing {
-                    ", /health, /portals, /places and /marks"
-                } else {
-                    " and /health"
-                }
             );
             Some(endpoint)
         }

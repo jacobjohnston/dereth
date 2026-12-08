@@ -2145,7 +2145,8 @@ impl dereth_physics::transition::EntryRestrictionHost for BarrierAnswers {
 /// DIVERGE (V180): ACE asks `CanMoveInto` at the moment the transition enters the cell; here the
 /// answers for the barriers the mover can reach are taken just before its move and handed to the
 /// shared transition's host hook (a transition cannot reach the world). Nothing a transition does
-/// changes an answer, so each is the one ACE would get.
+/// changes an answer, so each is the one ACE would get. A basement's barriers on another landblock
+/// are left out: no move from outside enters its cells, so ACE never asks them.
 // ACE: ObjCell.check_entry_restrictions
 pub fn prepare_mover(w: &mut World, h: PhysHandle) {
     if !is_player(w, h) {
@@ -2162,13 +2163,22 @@ pub fn prepare_mover(w: &mut World, h: PhysHandle) {
     let Some((cell, mover_id)) = w.physics.get(h).map(|o| (o.position.cell.0, o.id)) else {
         return;
     };
-    let barriers: Vec<u32> = w
+    let mover_lb = u16::try_from(cell >> 16).expect("16 bits");
+    let nearby: Vec<u16> = w
         .phys_ext
         .restriction_objs
-        .iter()
-        .filter(|(&lb, _)| get_block_dist(u32::from(lb) << 16, cell) <= 1)
-        .flat_map(|(_, objs)| objs.iter().copied())
+        .keys()
+        .copied()
+        .filter(|&lb| get_block_dist(u32::from(lb) << 16, cell) <= 1)
         .collect();
+    let mut barriers = Vec::new();
+    for lb in nearby {
+        // a landblock with cells and no buildings (a basement) is entered only from within
+        if lb != mover_lb && landblock_has_dungeon(w, lb) {
+            continue;
+        }
+        barriers.extend(w.phys_ext.restriction_objs[&lb].iter().copied());
+    }
     let mut answers = BTreeMap::new();
     for id in barriers {
         // `var restrictionObj = ServerObjectManager.GetObjectA(RestrictionObj);` (a missing one
@@ -2176,11 +2186,21 @@ pub fn prepare_mover(w: &mut World, h: PhysHandle) {
         let Some(barrier) = server_object_manager::get_object_a(w, id) else {
             continue;
         };
-        answers.insert(id, weenie_obj(w, barrier).can_move_into(w, &mover));
+        let answer = weenie_obj(w, barrier).can_move_into(w, &mover);
+        answers.insert(id, answer);
     }
     w.physics
         .set_entry_restriction_host(Some(Arc::new(BarrierAnswers {
             mover: mover_id,
             answers,
         })));
+}
+
+/// `Landblock.HasDungeon` for a loaded landblock (cells and no buildings).
+fn landblock_has_dungeon(w: &mut World, lb: u16) -> bool {
+    let id = empyrean_entity::LandblockId::new(u32::from(lb) << 16 | 0xFFFF);
+    w.landblock_manager
+        .landblocks
+        .get_mut(id)
+        .is_some_and(|l| l.has_dungeon())
 }

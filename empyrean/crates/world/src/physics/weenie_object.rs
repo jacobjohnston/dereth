@@ -418,40 +418,27 @@ impl WeenieObject {
     /// Whether `mover` may enter this house's cells.
     // ACE: WeenieObject.CanMoveInto
     #[must_use]
-    pub fn can_move_into(&self, w: &World, mover: &WeenieObject) -> bool {
+    pub fn can_move_into(&self, w: &mut World, mover: &WeenieObject) -> bool {
         let wo = self.world_object(w);
-        let describe = |g: Option<ObjectGuid>| {
-            g.map(|g| {
-                format!(
-                    "{} ({})",
-                    w.objects
-                        .get(g)
-                        .and_then(|o| o.get_property(empyrean_entity::enums::PropertyString::Name))
-                        .unwrap_or_default(),
-                    g
-                )
-            })
-            .unwrap_or_else(|| " ()".to_owned())
-        };
         let Some(house) = wo.filter(|&g| w.objects.get(g).is_some_and(WorldObject::is_house))
         else {
             log::error!(
                 "{}.CanMoveInto({} - couldn't find house",
-                describe(wo),
-                describe(mover.world_object(w))
+                describe(w, wo),
+                describe(w, mover.world_object(w))
             );
             return true;
         };
-        // `house.RootHouse`: the loaded root or its offline copy (see `House.cs`'s port)
-        let root_house = crate::world_objects::house::root_house_ref(w, house);
+        // `house.RootHouse`: the loaded root, or its offline copy (loaded if need be)
+        let root_house = crate::world_objects::house::root_house_or_self(w, house);
         let Some(player) = mover
             .world_object(w)
             .filter(|&g| w.objects.get(g).is_some_and(WorldObject::is_player))
         else {
             log::error!(
                 "{}.CanMoveInto({} - couldn't find player",
-                describe(wo),
-                describe(mover.world_object(w))
+                describe(w, wo),
+                describe(w, mover.world_object(w))
             );
             return true;
         };
@@ -461,6 +448,21 @@ impl WeenieObject {
             || r.open_to_everyone()
             || crate::world_objects::house::has_permission(w, root_house, player, false)
     }
+}
+
+/// `{wo.Name} ({wo.Guid})` for `CanMoveInto`'s errors.
+fn describe(w: &World, g: Option<ObjectGuid>) -> String {
+    g.map(|g| {
+        format!(
+            "{} ({})",
+            w.objects
+                .get(g)
+                .and_then(|o| o.get_property(empyrean_entity::enums::PropertyString::Name))
+                .unwrap_or_default(),
+            g
+        )
+    })
+    .unwrap_or_else(|| " ()".to_owned())
 }
 
 /// `wo.CurrentLandblock?.GetObject(targetGuid)` (`Landblock.GetObject`, searching adjacents): the

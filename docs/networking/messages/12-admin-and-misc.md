@@ -220,7 +220,7 @@ other has not asked for. The bytes both sides test against are
   that knows the message answers with those of them it has (none when the client's version is too
   old or unsaid), and keeps them for the connection. A retail server drops both unread, and the
   client then uses none. Empyrean has `ai_fellows`,
-  `advocate_offers` and `automation_status`.
+  `advocate_offers`, `automation_status` and `character_looks`.
 - **`0x0002` AI fellows** (`ai_fellows`; server to client, queue 9): the AI Players in the
   player's company (in their fellowship, or following them), all of them each time and sent when
   that changes: a packed list of the guid (dword), name (string), mode (string: `aggressive`,
@@ -249,6 +249,16 @@ other has not asked for. The bytes both sides test against are
   session, and shows it to staff with `@automation [character]` (Sentinel and up). It is the
   client's own word: a modified client can lie. The bytes both sides test against are
   `core/protocol/tests/fixtures/automation_status.txt`, the same file in both repositories.
+- **`0x0007` character looks** (`character_looks`; server to client, queue 9, at character
+  select): how each listed character looks, sent right after the handshake's answer and again
+  after a character list the server sends later (after a log-off or a restore). A packed list of
+  the guid (dword, as in `0xF658`), the setup and motion table (full data ids, the motion table 0
+  when none), the heritage group and level (dwords), the scale (float) and the object description
+  packed as in `0xF745`. A character the server cannot describe is left out. A reader ignores bytes
+  after the list. Empyrean reads each character's wielded items off the world thread, then builds
+  the character as it would enter the world, describes it and takes it out again in one world
+  action, so the look is the one the world would show. Retail's `0xF658` names the characters
+  only, and retail's character select showed no model.
 
 Before Py these were separate opcodes from `0xF7F8` up, which upstream Dereth's own messages were
 nearing. Until the release after Py's, Empyrean still reads an older Pyreal's `0xF7F8` handshake:

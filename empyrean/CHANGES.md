@@ -26,6 +26,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 - Fixed players being sent back at the door of a house they may enter, and the log filling with prepare_mover warnings.
 - Items on house hooks and in chests load again when their landblock reloads, instead of failing with "already a live object".
 - Pyreal clients tell the server which automation features they run and whether the player is at the keyboard. Each start and stop is logged, and staff see it with @automation.
+- Pyreal clients are sent how each character on the account looks at character select, so every character shows there, including ones never played in Pyreal.
 
 ## 0.4.2 (2026-12-03)
 - New Dereth servers take any land of the world's format, not one exact build.

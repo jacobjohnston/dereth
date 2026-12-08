@@ -353,8 +353,9 @@ fn the_patch_state_is_the_same_built_on_one_thread_or_many() {
 
 /// The servers here start with the patch state the server's own start builds, though the files no
 /// overlay lies over are walked once for every test: over the retail dats with an overlay over the
-/// portal and cell files, every database's iterations, file sizes and compressed records are the
-/// server's own. Asked twice, so that the second answer is from the walks kept.
+/// portal and cell files, every database's iterations, unlisted iterations, file sizes and
+/// compressed records are the server's own. Asked twice, so that the second answer is from the
+/// walks kept.
 #[test]
 fn a_test_servers_start_state_with_the_walks_kept_for_every_test_is_the_servers_own() {
     use empyrean_common::config_manager::ConfigManager;
@@ -376,10 +377,14 @@ fn a_test_servers_start_state_with_the_walks_kept_for_every_test_is_the_servers_
     let mut own = DddManagerState::new();
     ddd_manager::initialize(&mut own, &dats);
     assert!(
-        own.dat_file_sizes[&DatDatabaseType::Language]
+        own.dat_file_sizes
             .values()
-            .any(|s| s.compressed_file_size > 0),
-        "the language file, with no overlay, is compressed"
+            .all(std::collections::HashMap::is_empty),
+        "no file is sized at start"
+    );
+    assert!(
+        !own.unlisted[&DatDatabaseType::Language].is_empty(),
+        "the language file's iterations are listed when a client misses them"
     );
     for _ in 0..2 {
         let mut kept = DddManagerState::new();
@@ -393,6 +398,10 @@ fn a_test_servers_start_state_with_the_walks_kept_for_every_test_is_the_servers_
             assert!(
                 own.iterations.get(&db) == kept.iterations.get(&db),
                 "{db:?}: iterations"
+            );
+            assert!(
+                own.unlisted.get(&db) == kept.unlisted.get(&db),
+                "{db:?}: unlisted iterations"
             );
             assert!(
                 own.dat_file_sizes.get(&db) == kept.dat_file_sizes.get(&db),

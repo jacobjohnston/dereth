@@ -531,32 +531,21 @@ fn world() -> World {
     w
 }
 
-/// `InitIterations`: every iteration up to the dat's total has an entry, each file sits under its
-/// own iteration, and only a file that compresses to more than 4 bytes smaller is sent
-/// compressed.
+/// `InitIterations`: every iteration up to the dat's total has an entry, but no file is listed
+/// under one or sized at start (precaching is off by default).
 #[test]
-fn initialize_records_iterations_and_sizes() {
+fn initialize_records_the_iterations_and_no_file() {
     let w = world();
     let portal = &w.ddd_manager.iterations[&DatDatabaseType::Portal];
     assert_eq!(portal.keys().copied().collect::<Vec<_>>(), vec![1, 2, 3]);
-    assert_eq!(portal[&2], vec![TEXTURE]);
-    assert_eq!(portal[&3], vec![SETUP]);
-    // the iteration file (a decoded object in the fakes) is at iteration 1
-    assert_eq!(portal[&1], vec![0xFFFF_0001]);
-
-    let sizes = &w.ddd_manager.dat_file_sizes[&DatDatabaseType::Portal];
-    let texture = sizes[&TEXTURE];
-    assert_eq!(texture.uncompressed_file_size, 600);
+    assert!(portal.values().all(Vec::is_empty), "nothing listed");
     assert_eq!(
-        usize::try_from(texture.compressed_file_size).expect("size"),
-        ddd_manager::compress(&[7u8; 600]).len()
+        w.ddd_manager.unlisted[&DatDatabaseType::Portal],
+        [1, 2, 3].into_iter().collect()
     );
-    assert_eq!(
-        sizes[&SETUP],
-        DatFileSize {
-            uncompressed_file_size: 3,
-            compressed_file_size: 0
-        }
+    assert!(
+        w.ddd_manager.dat_file_sizes.values().all(HashMap::is_empty),
+        "nothing sized"
     );
     assert!(
         w.ddd_manager.compressed_dat_files_cache[&DatDatabaseType::Portal].is_empty(),
@@ -568,6 +557,151 @@ fn initialize_records_iterations_and_sizes() {
             .contains_key(&DatDatabaseType::HighRes),
         "no high-res dat"
     );
+}
+
+/// With `precache_compressed_dat_files` set, `InitIterations` lists every file under its own
+/// iteration, sizes it (only a file that compresses to more than 4 bytes smaller is sent
+/// compressed) and caches the compressed ones, as ACE does.
+#[test]
+fn initialize_with_precaching_lists_sizes_and_compresses_every_file() {
+    let mut config = MasterConfiguration::default();
+    config.ddd.precache_compressed_dat_files = true;
+    let _config = ConfigManager::override_for_thread(config);
+    let w = world();
+    let portal = &w.ddd_manager.iterations[&DatDatabaseType::Portal];
+    assert_eq!(portal.keys().copied().collect::<Vec<_>>(), vec![1, 2, 3]);
+    assert_eq!(portal[&2], vec![TEXTURE]);
+    assert_eq!(portal[&3], vec![SETUP]);
+    // the iteration file (a decoded object in the fakes) is at iteration 1
+    assert_eq!(portal[&1], vec![0xFFFF_0001]);
+    assert!(!w
+        .ddd_manager
+        .unlisted
+        .contains_key(&DatDatabaseType::Portal));
+
+    let sizes = &w.ddd_manager.dat_file_sizes[&DatDatabaseType::Portal];
+    let compressed = ddd_manager::compress(&[7u8; 600]);
+    assert_eq!(
+        sizes[&TEXTURE],
+        DatFileSize {
+            uncompressed_file_size: 600,
+            compressed_file_size: i32::try_from(compressed.len()).expect("size"),
+        }
+    );
+    assert_eq!(
+        sizes[&SETUP],
+        DatFileSize {
+            uncompressed_file_size: 3,
+            compressed_file_size: 0
+        }
+    );
+    let mut cached = 600u32.to_le_bytes().to_vec();
+    cached.extend(compressed);
+    assert_eq!(
+        w.ddd_manager.compressed_dat_files_cache[&DatDatabaseType::Portal],
+        HashMap::from([(TEXTURE, cached)])
+    );
+}
+
+/// The `BeginDDD` a result makes, as hex.
+fn begin_hex(r: &ddd_manager::MissingIterationsResult) -> String {
+    hex(
+        &game_message_ddd_begin_ddd(r.total_missing_iterations, r.total_file_size, &r.iterations)
+            .data,
+    )
+}
+
+/// Not ACE: a client missing iterations has their files listed and sized when it answers, and
+/// only theirs; what it is told is what a state built whole at start tells it, and a second
+/// client finds them kept.
+#[test]
+fn a_clients_missing_iterations_are_listed_and_sized_when_it_answers_and_kept() {
+    let mut w = world();
+    let dats = std::sync::Arc::clone(&w.dats);
+    let mut whole = DddManagerState::new();
+    {
+        let mut config = MasterConfiguration::default();
+        config.ddd.precache_compressed_dat_files = true;
+        let _config = ConfigManager::override_for_thread(config);
+        ddd_manager::initialize(&mut whole, &dats);
+    }
+    let portal = CMostlyConsecutiveIntSet {
+        iterations: 1,
+        ints: vec![1],
+    };
+    let current = CMostlyConsecutiveIntSet {
+        iterations: 1,
+        ints: vec![1],
+    };
+    let none = CMostlyConsecutiveIntSet::default();
+    let r = ddd_manager::get_missing_iterations_on_demand(
+        &mut w.ddd_manager,
+        &dats,
+        &portal,
+        &current,
+        &current,
+        &none,
+    );
+    let want = ddd_manager::get_missing_iterations(&whole, &portal, &current, &current, &none);
+    assert_eq!(
+        missing_numbers(&r),
+        vec![(DatDatabaseType::Portal, vec![2, 3])]
+    );
+    assert_eq!(
+        (r.total_missing_iterations, r.total_file_size),
+        (want.total_missing_iterations, want.total_file_size)
+    );
+    assert_eq!(begin_hex(&r), begin_hex(&want));
+
+    let state = &w.ddd_manager;
+    let listed = &state.iterations[&DatDatabaseType::Portal];
+    assert_eq!(
+        (listed[&2].clone(), listed[&3].clone()),
+        (vec![TEXTURE], vec![SETUP])
+    );
+    assert!(
+        listed[&1].is_empty(),
+        "iteration 1, which it holds, is not listed"
+    );
+    assert_eq!(
+        state.unlisted[&DatDatabaseType::Portal],
+        [1].into_iter().collect()
+    );
+    let sizes = &state.dat_file_sizes[&DatDatabaseType::Portal];
+    let mut sized: Vec<u32> = sizes.keys().copied().collect();
+    sized.sort_unstable();
+    assert_eq!(sized, vec![SETUP, TEXTURE]);
+    assert_eq!(
+        sizes[&TEXTURE],
+        whole.dat_file_sizes[&DatDatabaseType::Portal][&TEXTURE]
+    );
+    assert!(
+        state.dat_file_sizes[&DatDatabaseType::Cell].is_empty()
+            && state.dat_file_sizes[&DatDatabaseType::Language].is_empty(),
+        "nothing of the files it holds"
+    );
+
+    // A second client, missing every iteration, has iteration 1 listed too and the rest kept.
+    let r = ddd_manager::get_missing_iterations_on_demand(
+        &mut w.ddd_manager,
+        &dats,
+        &none,
+        &current,
+        &current,
+        &none,
+    );
+    let want = ddd_manager::get_missing_iterations(&whole, &none, &current, &current, &none);
+    assert_eq!(
+        missing_numbers(&r),
+        vec![(DatDatabaseType::Portal, vec![1, 2, 3])]
+    );
+    assert_eq!(r.total_file_size, want.total_file_size);
+    assert_eq!(begin_hex(&r), begin_hex(&want));
+    assert_eq!(
+        w.ddd_manager.iterations[&DatDatabaseType::Portal],
+        whole.iterations[&DatDatabaseType::Portal]
+    );
+    assert!(w.ddd_manager.unlisted[&DatDatabaseType::Portal].is_empty());
 }
 
 /// `GameMessageDDDDataMessage`: a compressible file goes compressed (with its uncompressed size in
@@ -598,6 +732,11 @@ fn data_message_sends_the_file() {
         w.ddd_manager.compressed_dat_files_cache[&DatDatabaseType::Portal][&TEXTURE],
         want,
         "cached on first send"
+    );
+    // Not ACE: sized on first send, as nothing sized it before.
+    assert_eq!(
+        w.ddd_manager.dat_file_sizes[&DatDatabaseType::Portal][&TEXTURE].compressed_file_size,
+        i32::try_from(want.len() - 4).expect("size")
     );
 
     let m = game_message_ddd_data_message(&mut w, SETUP, DatDatabaseType::Portal);
@@ -941,6 +1080,92 @@ mod real_content {
                     .expect("the boot");
                 let text = String::from_utf8_lossy(&boot.body).into_owned();
                 assert!(text.contains("February 2005"), "{what}: {text:?}");
+            }
+        }
+    }
+
+    /// Not ACE: over the retail dats, start lists and sizes no file; a client missing the last
+    /// three portal iterations and the last language one is told what a state walked whole at
+    /// start tells it, and only those iterations' files are listed and sized.
+    #[test]
+    fn over_the_retail_dats_only_a_clients_missing_iterations_are_listed_and_sized() {
+        use std::collections::{BTreeMap, HashMap};
+
+        use empyrean_common::config_manager::ConfigManager;
+        use empyrean_common::master_configuration::MasterConfiguration;
+        use empyrean_dat::DatDatabaseType;
+        use empyrean_world::managers::ddd_manager::{self, DddManagerState};
+        use empyrean_world::network::structure::c_mostly_consecutive_int_set::CMostlyConsecutiveIntSet;
+
+        let _config = ConfigManager::override_for_thread(MasterConfiguration::default());
+        let dir = dereth_dat::testing::dat_dir();
+        let source = RealDats::open(&dir).unwrap_or_else(|e| {
+            panic!(
+                "the real-content tier needs the retail dats under {} (set DERETH_TEST_DAT_DIR): {e}",
+                dir.display()
+            )
+        });
+        let dats: Arc<DatManager> = DatManager::initialize(Arc::new(source)).expect("retail dats");
+
+        let mut lazy = DddManagerState::new();
+        ddd_manager::initialize(&mut lazy, &dats);
+        assert!(lazy
+            .iterations
+            .values()
+            .flat_map(BTreeMap::values)
+            .all(Vec::is_empty));
+        assert!(lazy.dat_file_sizes.values().all(HashMap::is_empty));
+
+        let mut whole = DddManagerState::new();
+        ddd_manager::init_iteration_keys(&mut whole, DatDatabaseType::Cell, dats.cell_dat());
+        {
+            let mut config = MasterConfiguration::default();
+            config.ddd.precache_compressed_dat_files = true;
+            let _config = ConfigManager::override_for_thread(config);
+            ddd_manager::init_iterations(&mut whole, DatDatabaseType::Portal, dats.portal_dat());
+            ddd_manager::init_iterations(
+                &mut whole,
+                DatDatabaseType::Language,
+                dats.language_dat(),
+            );
+        }
+
+        let behind = |total: i32, by: i32| CMostlyConsecutiveIntSet {
+            iterations: total - by,
+            ints: vec![-(total - by), 1],
+        };
+        let portal = behind(dats.portal_dat().iteration(), 3);
+        let cell = behind(dats.cell_dat().iteration(), 0);
+        let language = behind(dats.language_dat().iteration(), 1);
+        let none = CMostlyConsecutiveIntSet::default();
+        let r = ddd_manager::get_missing_iterations_on_demand(
+            &mut lazy, &dats, &portal, &cell, &language, &none,
+        );
+        let want = ddd_manager::get_missing_iterations(&whole, &portal, &cell, &language, &none);
+        assert_eq!(r.total_missing_iterations, 4);
+        assert_eq!(super::begin_hex(&r), super::begin_hex(&want));
+
+        let files: usize = r
+            .iterations
+            .values()
+            .flat_map(|d| d.iter().map(|(_, v)| v.len()).collect::<Vec<_>>())
+            .sum();
+        let listed: usize = lazy
+            .iterations
+            .values()
+            .flat_map(BTreeMap::values)
+            .map(Vec::len)
+            .sum();
+        let sized: usize = lazy.dat_file_sizes.values().map(HashMap::len).sum();
+        assert_eq!((listed, sized), (files, files));
+        for (db, its) in &r.iterations {
+            for (_, ids) in its.iter() {
+                for id in ids {
+                    assert_eq!(
+                        lazy.dat_file_sizes[db][id], whole.dat_file_sizes[db][id],
+                        "{db:?} {id:08X}"
+                    );
+                }
             }
         }
     }

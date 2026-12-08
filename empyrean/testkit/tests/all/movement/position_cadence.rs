@@ -679,6 +679,36 @@ mod server_movement {
     }
 
     #[test]
+    fn a_report_into_a_fenced_cell_the_player_may_enter_is_taken_after_another_player_moved() {
+        let (mut ts, runner, _near) = corrected_pair();
+        ts.advance(0.5);
+        // a gate keeper with no house: CanMoveInto lets everyone in
+        const GATE: u32 = 0x7000_0002;
+        let gate = phys_ext::make_object(&mut ts.world, 0, GATE, false);
+        phys_ext::set_object_guid(&mut ts.world, gate, ObjectGuid::new(GATE));
+        let claimed = facing(outdoor(HOME, 50.0, 50.0, 20.0), true);
+        phys_ext::set_cell_restriction(
+            &mut ts.world,
+            dereth_primitives::CellId(claimed.cell()),
+            GATE,
+        );
+        // the last body prepared is the other player's, as after its step in the same tick
+        let near = phys_ext::physics_obj(&ts.world, ObjectGuid::new(NEAR)).expect("a body");
+        phys_ext::prepare_mover(&mut ts.world, near);
+
+        let own = ts.received_raw(runner).len();
+        empyrean_world::world_objects::player_tick::update_player_position(
+            &mut ts.world,
+            ObjectGuid::new(RUNNER),
+            claimed,
+            false,
+        );
+        ts.advance(0.6);
+        assert!(!sent_back(&ts, runner, own), "not sent back");
+        assert!((body(&ts).position_y - claimed.position_y).abs() < 0.01);
+    }
+
+    #[test]
     fn a_report_the_sweep_cannot_reach_sends_the_player_back_to_where_the_sweep_stopped() {
         let (mut ts, runner, near) = report_past_a_pillar();
         let own = ts.received_raw(runner).len();

@@ -759,6 +759,18 @@ fn put_objects_in(w: &mut World, id: LandblockId) {
         }
     }
 
+    // DIVERGE (V601): a basement loads its root's offline copy, for the serialisers' `RootHouse`.
+    if lb_mut(w, id).has_dungeon() {
+        for house in lb(w, id).houses.clone() {
+            if w.objects
+                .get(house)
+                .is_some_and(|o| o.house_type() != HouseType::Apartment)
+            {
+                let _ = crate::world_objects::house::root_house_or_self(w, house);
+            }
+        }
+    }
+
     lb_mut(w, id).create_world_objects_completed = true;
 
     // `PhysicsLandblock.SortObjects()`

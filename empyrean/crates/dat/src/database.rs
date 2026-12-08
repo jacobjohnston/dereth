@@ -305,6 +305,12 @@ impl DatDatabase {
         self.source.file_iteration(self.database_type, file_id)
     }
 
+    /// Not ACE: ACE's `AllFiles[file_id].FileSize`, from the directory without reading the file.
+    #[must_use]
+    pub fn file_size(&self, file_id: u32) -> Option<u32> {
+        self.source.file_size(self.database_type, file_id)
+    }
+
     /// ACE's `FileCache.Count`: how many ids have been asked for.
     #[must_use]
     pub fn file_cache_count(&self) -> usize {

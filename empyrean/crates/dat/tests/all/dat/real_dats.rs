@@ -444,3 +444,26 @@ fn the_shared_world_data_types_are_send_and_sync() {
     send_sync::<DatLandSource>();
     send_sync::<SetupGeometryCache>();
 }
+
+/// The directory's size of a file is the length of its payload, so the start-up size table can
+/// read it without reading the file. Every 97th file of each dat.
+#[test]
+fn the_directory_gives_each_files_size_without_reading_it() {
+    let dats = dats();
+    let mut checked = 0;
+    let mut check = |db: &DatDatabase| {
+        for id in db.all_files().into_iter().step_by(97) {
+            let read = db.get_reader_for_file(id).map(|b| b.len());
+            let listed = db.file_size(id).map(|s| s as usize);
+            assert_eq!(listed, read, "0x{id:08X}");
+            checked += 1;
+        }
+    };
+    check(dats.portal_dat());
+    check(dats.cell_dat());
+    if let Some(high_res) = dats.high_res_dat() {
+        check(high_res);
+    }
+    assert!(checked > 8_000, "{checked} files");
+    assert_eq!(dats.cell_dat().file_size(0xFFFF_FFF0), None);
+}

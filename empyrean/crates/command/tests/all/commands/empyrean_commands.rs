@@ -13,7 +13,7 @@ use empyrean_entity::enums::AccessLevel;
 pub const REPLACED: [&str; 1] = ["reportbug"];
 
 /// Commands only Empyrean has.
-pub const EMPYREAN_NAMES: [&str; 16] = [
+pub const EMPYREAN_NAMES: [&str; 17] = [
     "emphelp",
     "empcommands",
     "empversion",
@@ -30,6 +30,7 @@ pub const EMPYREAN_NAMES: [&str; 16] = [
     "resetproperty",
     "aiplayers",
     "aifellow",
+    "automation",
 ];
 
 /// ACE's names for Empyrean's commands: ACE's rows, listed as "Same as @<ours> (ACE's name).".

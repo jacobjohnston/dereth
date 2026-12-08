@@ -5,6 +5,7 @@
 
 use dereth_protocol::extensions::{
     AiFellow, AiFellows, DerethExtensions, JournalEntry, Waypoint, ADVOCATE_OFFERS, AI_FELLOWS,
+    AUTOMATION_STATUS,
 };
 use empyrean_entity::enums::ChatMessageType;
 use empyrean_entity::{ObjectGuid, Position};
@@ -13,8 +14,8 @@ use empyrean_net::SessionId;
 use crate::network::managers::inbound_message_manager::{HandlerResult, Payload};
 use crate::World;
 
-/// The extensions this server has.
-pub const KNOWN: [&str; 2] = [AI_FELLOWS, ADVOCATE_OFFERS];
+/// The extensions this server has (`automation_status` is [`crate::automation_status`]).
+pub const KNOWN: [&str; 3] = [AI_FELLOWS, ADVOCATE_OFFERS, AUTOMATION_STATUS];
 
 /// Py Extensions from a client: the extensions it knows. Keeps those this server has too, and says
 /// which; a client whose Py Version is too old, or unsaid, is answered with none.

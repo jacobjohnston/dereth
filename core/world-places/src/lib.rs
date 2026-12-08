@@ -2,8 +2,9 @@
 //! use it, its lifestones, vendors and people, and its towns and their drop points, written as the
 //! documents a server publishes and a launcher builds.
 //!
-//! The documents are a portal table and the places ([`documents`]); a launcher builds them for a
-//! world from the public database of the world's era ([`eras`]).
+//! The documents are a portal table and the places ([`documents`]), and the map marks worked out
+//! across them ([`marks`]); a launcher builds them for a world from the public database of the
+//! world's era ([`eras`]).
 //!
 //! **Depends on** `dereth-primitives` alone. **Used by** Empyrean's status endpoint
 //! (`empyrean-server`), which publishes the documents of the content it loaded; `dereth-places`,
@@ -18,13 +19,16 @@
 pub mod content;
 pub mod documents;
 pub mod eras;
+pub mod marks;
 pub mod requirement;
 pub mod sql;
 pub mod text;
 pub mod towns;
 
 pub use content::{
-    GameEvent, Landmark, Placement, Sending, Spawn, Spot, Weenie, WorldContent, WorldSource,
+    Encounter, GameEvent, Landmark, Placement, Sending, Spawn, Spot, Weenie, WorldContent,
+    WorldSource,
 };
 pub use documents::{Documents, Source, WorldPlaces};
+pub use marks::{Mark, MarkKind};
 pub use requirement::Requirement;

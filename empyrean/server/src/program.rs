@@ -1465,7 +1465,7 @@ fn start_bulk_patch(config: &MasterConfiguration, on_land: bool) {
 /// address. Each request takes its snapshot on the world thread through `commands`. With
 /// `server.publish_portals` on, it also serves `content`'s portal table, and its places with the
 /// world's own (its overlay folder's places document), else marked as the world's own names when
-/// its era `era` names its own.
+/// its era `era` names its own, and with `server.publish_weenies` on, its weenie list.
 fn start_status_endpoint(
     options: &Options,
     config: &MasterConfiguration,
@@ -1533,17 +1533,23 @@ fn start_status_endpoint(
             era,
         )
     });
-    let publishing = portals.is_some();
-    match status_endpoint::start(addr, allowed_origins, portals, snapshot) {
+    let weenies = config.server.publish_weenies.then(|| {
+        empyrean_server::weenie_list::WeenieList::new(
+            &config.server.world_name,
+            Arc::clone(content),
+        )
+    });
+    let lists = match (portals.is_some(), weenies.is_some()) {
+        (true, true) => ", /health, /portals, /places and /weenies",
+        (true, false) => ", /health, /portals and /places",
+        (false, true) => ", /health and /weenies",
+        (false, false) => " and /health",
+    };
+    match status_endpoint::start(addr, allowed_origins, portals, weenies, snapshot) {
         Ok(endpoint) => {
             log::info!(
-                "Status endpoint: http://{}/status{}",
+                "Status endpoint: http://{}/status{lists}",
                 endpoint.local_addr(),
-                if publishing {
-                    ", /health, /portals and /places"
-                } else {
-                    " and /health"
-                }
             );
             Some(endpoint)
         }

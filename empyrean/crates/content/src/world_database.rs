@@ -388,6 +388,17 @@ impl WorldDatabaseBase {
         all
     }
 
+    /// Not ACE: every weenie as [`Self::get_weenie`] reads it, in class id order, one at a time.
+    pub fn for_each_weenie(&self, f: &mut dyn FnMut(&Weenie)) {
+        let mut ids: Vec<u32> = self.weenie_index().into_iter().map(|(k, _)| k).collect();
+        ids.sort_unstable();
+        for id in ids {
+            if let Some(w) = self.get_weenie(id) {
+                f(&w);
+            }
+        }
+    }
+
     /// Not ACE: the weenie row as the pack (or the overlay) stores it, before the retail
     /// corrections [`Self::get_weenie`] applies, with ACE's row order.
     #[must_use]

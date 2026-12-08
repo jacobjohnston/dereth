@@ -1894,7 +1894,14 @@ pub fn unload(w: &mut World, id: LandblockId) {
                 id.landblock()
             );
             if w.objects.get(wo).is_some() && !is_player {
-                w.objects.remove(wo);
+                // a container's items (a hook's, a chest's) go with it, or its next load finds them live
+                let mut stack = vec![wo];
+                while let Some(g) = stack.pop() {
+                    if w.objects.get(g).is_some_and(WorldObject::is_container) {
+                        stack.extend(crate::world_objects::container::inventory_values(w, g));
+                    }
+                    w.objects.remove(g);
+                }
             }
         }
     }

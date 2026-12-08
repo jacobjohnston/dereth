@@ -30,6 +30,7 @@ pub const EMPYREAN_NAMES: [&str; 16] = [
     "set-characterplus",
     "aiplayers",
     "aifellow",
+    "automation",
 ];
 
 /// ACE's names for Empyrean's commands: ACE's rows, listed as "Same as @<ours> (ACE's name).".

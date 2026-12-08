@@ -219,7 +219,8 @@ other has not asked for. The bytes both sides test against are
   extension names (strings). The client sends the ones it knows right after its version; a server
   that knows the message answers with those of them it has (none when the client's version is too
   old or unsaid), and keeps them for the connection. A retail server drops both unread, and the
-  client then uses none. Empyrean has `ai_fellows` and `advocate_offers`.
+  client then uses none. Empyrean has `ai_fellows`,
+  `advocate_offers` and `automation_status`.
 - **`0x0002` AI fellows** (`ai_fellows`; server to client, queue 9): the AI Players in the
   player's company (in their fellowship, or following them), all of them each time and sent when
   that changes: a packed list of the guid (dword), name (string), mode (string: `aggressive`,
@@ -233,6 +234,21 @@ other has not asked for. The bytes both sides test against are
 - **`0x0004` journal entry** (`advocate_offers`; server to client, queue 9): a note an Advocate
   offered and the player accepted: who offered it (guid dword, name string), a title and the text
   (strings). A client without the extension is sent an accepted waypoint or note as a chat line.
+- **`0x0006` automation status** (`automation_status`; client to server, queue 5, in the world):
+  the automation features Pyreal is running and whether the player is at the keyboard. Flags
+  (dword: bit 0 set when the player has given input within the world's `attended_minutes`; a
+  reader ignores bits it doesn't know), then a packed list of the features running, by their
+  `[bots]` policy keys (strings of lower-case letters, digits and underscores, 1 to 32 bytes, at
+  most 32 of them, none twice; empty when nothing runs). A reader ignores bytes after the list, so
+  later fields go there. The client sends it only to a world that answered the handshake with
+  `automation_status`: when the features running change, or the keyboard while one runs, and
+  never sooner than 10 seconds after the last, so the last state arrives at most 10 seconds late.
+  A client that has run nothing sends nothing, and a world takes silence as nothing running.
+  Empyrean logs each feature starting and stopping per character, drops (and counts) a message
+  that does not read, breaks those rules or comes within 5 seconds of the last, keeping the
+  session, and shows it to staff with `@automation [character]` (Sentinel and up). It is the
+  client's own word: a modified client can lie. The bytes both sides test against are
+  `core/protocol/tests/fixtures/automation_status.txt`, the same file in both repositories.
 
 Before Py these were separate opcodes from `0xF7F8` up, which upstream Dereth's own messages were
 nearing. Until the release after Py's, Empyrean still reads an older Pyreal's `0xF7F8` handshake:

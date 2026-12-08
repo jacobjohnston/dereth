@@ -1,4 +1,5 @@
 pub(crate) mod action_decode;
+pub(crate) mod automation_status;
 #[cfg(feature = "real-content")]
 pub(crate) mod bulk_patch;
 pub(crate) mod bulk_patch_load;

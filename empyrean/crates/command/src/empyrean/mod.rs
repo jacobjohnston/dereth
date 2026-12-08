@@ -26,6 +26,8 @@
 //! - [`treasure`]: `import-treasure` and `roll-treasure`, new names: a world builder's loot tables
 //!   imported into the running world, and one drawn without anything made in it.
 //! - [`ai_players`]: `aiplayers`, a new name: the AI Players switched on and off.
+//! - [`automation`]: `automation`, a new name: the automation each player's Pyreal client says
+//!   is running.
 //! - [`character_plus`]: `set-characterplus`, a new name: the `+` before a character's name put on
 //!   or taken off.
 //! - [`command_table`]: no command of its own: ACE's rows that are left out of the table, and
@@ -38,6 +40,7 @@
 //! behaviour is ACE's, it forwards to the ported handler rather than copying it.
 
 pub mod ai_players;
+pub mod automation;
 pub mod character_file;
 pub mod character_plus;
 pub mod command_table;
@@ -66,5 +69,6 @@ pub fn command_handlers() -> Vec<CommandHandlerInfo> {
     all.extend(treasure::command_handlers());
     all.extend(ai_players::command_handlers());
     all.extend(character_plus::command_handlers());
+    all.extend(automation::command_handlers());
     all
 }

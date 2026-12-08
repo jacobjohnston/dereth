@@ -25,6 +25,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 - Fixed strangers getting past the barriers in an owned villa's or mansion's basement while the house above was not loaded, and the log filling with RootHouse warnings beside basements.
 - Fixed players being sent back at the door of a house they may enter, and the log filling with prepare_mover warnings.
 - Items on house hooks and in chests load again when their landblock reloads, instead of failing with "already a live object".
+- Pyreal clients tell the server which automation features they run and whether the player is at the keyboard. Each start and stop is logged, and staff see it with @automation.
 
 ## 0.4.2 (2026-12-03)
 - New Dereth servers take any land of the world's format, not one exact build.

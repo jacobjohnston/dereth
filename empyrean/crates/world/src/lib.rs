@@ -22,12 +22,14 @@
 //! single owner of every live object; [`dispatch`] is the generated virtual-method dispatch over
 //! ACE's `WorldObject` class tree; [`sessions`] is the game half of ACE's `Session`; and
 //! [`federation`] is the Dereth Network's world half (not ACE); [`loot_pools`] draws a world's
-//! own loot pools and kind mixes in place of ACE's tables (not ACE). The ported folders keep ACE's
+//! own loot pools and kind mixes in place of ACE's tables (not ACE); [`automation_status`] keeps
+//! what each Pyreal client says of its automation (not ACE). The ported folders keep ACE's
 //! layout: [`entity`], [`factories`], [`managers`], [`network`], [`physics`] and
 //! [`world_objects`].
 
 pub mod ace_loot_rows;
 pub mod ai_players;
+pub mod automation_status;
 pub mod dispatch;
 pub mod federation;
 pub mod loot_pools;

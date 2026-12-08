@@ -13,6 +13,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 ([`RELEASING.md`](RELEASING.md)).
 
 ## Unreleased
+- A new server option, `monster_wander` (off by default), lets idle monsters walk round their spawn, with groups sending out one scout at a time that calls the rest when it finds a player.
 
 ## 0.4.2 (2026-12-03)
 - New Dereth servers take any land of the world's format, not one exact build.

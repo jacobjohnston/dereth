@@ -229,6 +229,19 @@ through the world's collision, as retail's did, and sends a player whose report 
 of themselves every half second, as retail did. Turning `player_server_movement` off gives ACE's
 behavior: only player killers move on the server, and nobody is moved back.
 
+`monster_wander` (default **off**, V599): a local feature, neither ACE's nor retail's. In
+landblocks where players are, an idle monster now and then walks a few legs out from its spawn at
+walking speed and back, pausing at home between wanders. Each leg is checked first through the
+world's collision, so it stays on walkable dry ground outdoors and in the same rooms indoors.
+Monsters that spawned together (the same generator, homes within 10 m) stay home but for a rare
+shuffle, while one at a time goes out as the group's scout; a scout that finds a player calls the
+whole group to it after a moment, unless it is killed first. NPCs, vendors, pets, immobile
+creatures, creatures with no walk and creatures moved by their emotes never wander. The tunables:
+`monster_wander_radius` (default **35** m, for a lone monster or a scout, kept 8 m inside the
+monster's home radius), `monster_wander_group_radius` (**2** m, the shuffle),
+`monster_wander_pause_min` and `monster_wander_pause_max` (**10** and **40** s at home between
+wanders) and `monster_wander_call_delay_ms` (**1500**, how long a scout takes to call).
+
 ## Status endpoint
 
 ACE has none. It's for monitoring, and off unless `--status` or `server.status_address` names an

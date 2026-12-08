@@ -34,7 +34,8 @@ use empyrean_common::clock::{Clock, ClockSnapshot, SystemClock};
 use empyrean_common::config_manager::{ConfigError, ConfigManager};
 use empyrean_common::config_paths::PathBase;
 use empyrean_common::dotnet::datetime::DotNetDateTime;
-use empyrean_common::master_configuration::MasterConfiguration;
+use empyrean_common::log_file::{LogFile, LogFileOptions};
+use empyrean_common::master_configuration::{MasterConfiguration, VerboseLogConfiguration};
 use empyrean_common::thread_safe_random::ThreadSafeRandom;
 use empyrean_content::WorldDatabase;
 use empyrean_dat::{DatManager, RealDats};
@@ -80,6 +81,9 @@ pub struct Options {
     /// Not ACE: `--status <ip:port>`: serve `GET /status` and `GET /health` there (see
     /// [`empyrean_server::status_endpoint`]); overrides `server.status_address`.
     pub status: Option<String>,
+    /// Not ACE: `--log`: also write each log line to `server.log` in `[verbose_log] directory`,
+    /// as the console shows it (as `[verbose_log] server` does).
+    pub log: bool,
     /// Not ACE: `--update-trial <file>`: the updater's health check of a newly installed release.
     /// The server starts as usual; once its databases are open, its world is running and its
     /// listeners are bound, it writes what it is (`--release-facts`' JSON) to `<file>` and shuts
@@ -129,6 +133,11 @@ impl Options {
                 "--status" => {
                     options.status = Some(args.next().ok_or("--status needs an <ip>:<port>")?)
                 }
+                "--log" => options.log = true,
+                "--log-file" => return Err(
+                    "--log-file is gone: --log writes logs/server.log ([verbose_log] directory)"
+                        .to_owned(),
+                ),
                 "--update-trial" => {
                     options.update_trial = Some(PathBuf::from(
                         args.next()
@@ -168,11 +177,18 @@ impl Options {
 }
 
 /// The usage line (`--help`).
-pub const USAGE: &str = "usage: empyrean-server [--config <empyrean.toml>] [--run-for <seconds>] [--status <ip>:<port>]\n       empyrean-server [--config <empyrean.toml>] [--write-places <file>] [--write-marks <file>]\n       empyrean-server --write-config [<path>] [--from <Config.js>] [--out <path>]\n       empyrean-server --version";
+pub const USAGE: &str = "usage: empyrean-server [--config <empyrean.toml>] [--run-for <seconds>] [--status <ip>:<port>] [--log]\n       empyrean-server [--config <empyrean.toml>] [--write-places <file>] [--write-marks <file>]\n       empyrean-server --write-config [<path>] [--from <Config.js>] [--out <path>]\n       empyrean-server --version";
 
 // ACE: Program.Main
 /// Brings the server up, runs it until Ctrl-C or `--run-for`, and shuts it down.
 pub fn main(options: &Options) -> ExitCode {
+    let code = run(options);
+    close_logs();
+    code
+}
+
+/// [`main`] but for closing the log files.
+fn run(options: &Options) -> ExitCode {
     if let Some(path) = &options.write_config {
         return write_config(options, path);
     }
@@ -190,10 +206,23 @@ pub fn main(options: &Options) -> ExitCode {
         Ok(loaded) => loaded,
         Err(e) => {
             log::error!("Unable to load the configuration: {e}");
+            if options.log {
+                // Without a configuration the log goes where the default one puts it.
+                let defaults = VerboseLogConfiguration::default();
+                start_server_log(
+                    &std::path::Path::new(&defaults.directory)
+                        .join(VerboseLogConfiguration::SERVER_FILE),
+                    LogFileOptions::from_config(
+                        defaults.max_megabytes,
+                        defaults.server_buffer_kilobytes,
+                    ),
+                );
+            }
             return ExitCode::FAILURE;
         }
     };
     apply_log_level(&config.server.log_level);
+    open_logs(options, &config.verbose_log, &paths);
     log_paths(&config, &paths);
     if config.era.profile == empyrean_common::era::EraId::Launch {
         log::warn!("A Launch world's rules and content are still being checked against 1999, and characters do not move between eras");
@@ -834,6 +863,7 @@ fn report_ready(commands: &Sender<WorldCommand>, report: &std::path::Path) {
 /// The panic hook: an unhandled panic is logged (a caught one, too, before its catch logs it).
 fn current_domain_unhandled_exception(exception_object: &str) {
     log::error!("{exception_object}");
+    flush_logs();
 }
 
 // ACE: Program.OnProcessExit
@@ -1311,6 +1341,7 @@ fn watch_the_world(passes: world_watch::Passes, seconds: u32) {
                          back to them. This is a bug."
                     );
                     empyrean_command::console::stop();
+                    flush_logs();
                     std::process::exit(1);
                 },
             );
@@ -1662,6 +1693,7 @@ fn wait_for_stop(
         if pressed.swap(true, Ordering::SeqCst) {
             log::warn!("Unsafe server shutdown detected! Data loss is possible!");
             empyrean_command::console::stop();
+            flush_logs();
             std::process::exit(1);
         }
         log::info!("Interrupt (Ctrl-C, or SIGTERM/SIGHUP on Unix): shutting down (interrupt again to exit at once)");
@@ -1722,9 +1754,102 @@ impl log::Log for StderrLogger {
             format!("{time} {:5} [{thread}] {}", record.level(), record.args())
         };
         empyrean_command::console::write_log_line(&line);
+        to_server_log(line);
     }
 
-    fn flush(&self) {}
+    fn flush(&self) {
+        if let Some(file) = SERVER_LOG.get() {
+            file.flush();
+        }
+    }
+}
+
+/// The server log (`--log` or `[verbose_log] server`), once the configuration has said where.
+static SERVER_LOG: std::sync::OnceLock<LogFile> = std::sync::OnceLock::new();
+
+/// The lines logged before the configuration is read, held for the server log until it opens;
+/// `None` once it has opened or is off.
+static EARLY_LINES: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new(Some(Vec::new()));
+
+/// The most lines [`EARLY_LINES`] holds.
+const EARLY_LINES_AT_MOST: usize = 1000;
+
+/// Hands `line` to the server log, or holds it until the log opens.
+fn to_server_log(line: String) {
+    if let Some(file) = SERVER_LOG.get() {
+        return file.write_line(line);
+    }
+    let mut early = EARLY_LINES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(file) = SERVER_LOG.get() {
+        file.write_line(line);
+    } else if let Some(early) = early.as_mut().filter(|e| e.len() < EARLY_LINES_AT_MOST) {
+        early.push(line);
+    }
+}
+
+/// Opens the server log at `path` with the lines held so far; a failure is logged and the server
+/// logs to the console alone.
+fn start_server_log(path: &std::path::Path, options: LogFileOptions) {
+    let mut early = EARLY_LINES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let lines = early.take().unwrap_or_default();
+    match LogFile::open(path, options) {
+        Ok(file) => {
+            for line in lines {
+                file.write_line(line);
+            }
+            let _ = SERVER_LOG.set(file);
+            drop(early);
+            log::info!("Logging to {}", path.display());
+        }
+        Err(e) => {
+            drop(early);
+            log::warn!("Log file {} not opened: {e}", path.display());
+        }
+    }
+}
+
+/// Opens the log files `[verbose_log]` and `--log` turn on, in `[verbose_log] directory`.
+fn open_logs(options: &Options, logs: &VerboseLogConfiguration, paths: &PathBase) {
+    let dir = paths.resolve(&logs.directory);
+    if options.log || logs.server {
+        start_server_log(
+            &dir.join(VerboseLogConfiguration::SERVER_FILE),
+            LogFileOptions::from_config(logs.max_megabytes, logs.server_buffer_kilobytes),
+        );
+    } else {
+        *EARLY_LINES
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    }
+    if logs.ai_players {
+        let path = dir.join(VerboseLogConfiguration::AI_PLAYERS_FILE);
+        let options =
+            LogFileOptions::from_config(logs.max_megabytes, logs.ai_players_buffer_kilobytes);
+        match empyrean_world::ai_players::activity::open(&path, options) {
+            Ok(()) => log::info!("AI Players' verbose log: {}", path.display()),
+            Err(e) => log::warn!("AI Players' verbose log {} not opened: {e}", path.display()),
+        }
+    }
+}
+
+/// Waits until every line logged so far is in the log files.
+pub fn flush_logs() {
+    empyrean_world::ai_players::activity::flush();
+    if let Some(file) = SERVER_LOG.get() {
+        file.flush();
+    }
+}
+
+/// Writes out the log files and stops their threads; later lines go to the console alone.
+pub fn close_logs() {
+    empyrean_world::ai_players::activity::close();
+    if let Some(file) = SERVER_LOG.get() {
+        file.close();
+    }
 }
 
 /// Installs the stderr logger at `info`, the level until the configuration is read

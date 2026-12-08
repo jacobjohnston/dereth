@@ -2,6 +2,7 @@ pub(crate) mod command_characters;
 pub(crate) mod creature_and_item_world;
 pub(crate) mod event_world;
 pub(crate) mod inventory_action_world;
+pub(crate) mod log_capture;
 pub(crate) mod login_fixture;
 pub(crate) mod messages;
 pub(crate) mod object_message_world;

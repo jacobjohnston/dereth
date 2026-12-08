@@ -47,6 +47,11 @@ macro_rules! for_each_message {
                 admin::RecipeQuery, $crate::admin::RecipeQuery, auto, skip, skip;
                 admin::RecipeAnswer, $crate::admin::RecipeAnswer, auto, 0, skip;
                 admin::WorldPlaces, $crate::admin::WorldPlaces, auto, 0, skip;
+                extensions::PyVersion, $crate::extensions::PyVersion, auto, 0, skip;
+                extensions::DerethExtensions, $crate::extensions::DerethExtensions, auto, 1, skip;
+                extensions::AiFellows, $crate::extensions::AiFellows, auto, 2, skip;
+                extensions::Waypoint, $crate::extensions::Waypoint, auto, 3, skip;
+                extensions::JournalEntry, $crate::extensions::JournalEntry, auto, 4, skip;
                 admin::CharacterRemoveFromPlayerConsentList, $crate::admin::CharacterRemoveFromPlayerConsentList, auto, skip, skip;
                 admin::CharacterAddPlayerPermission, $crate::admin::CharacterAddPlayerPermission, auto, skip, skip;
                 admin::CharacterRemovePlayerPermission, $crate::admin::CharacterRemovePlayerPermission, auto, skip, skip;

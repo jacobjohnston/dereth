@@ -214,6 +214,8 @@ impl TestServer {
         let timers = TimersState::new(&*clock);
         let now = ClockSnapshot::take(&*clock, timers.portal_year_ticks);
         let mut world = World::new(now, dats);
+        // Not ACE: no standing Advocates in a test world unless the test asks for them.
+        world.ai_players.advocates_override = Some(false);
         world.timers = timers;
         let shared_clock: Arc<dyn Clock> = Arc::<VirtualClock>::clone(&clock);
         world.shard =

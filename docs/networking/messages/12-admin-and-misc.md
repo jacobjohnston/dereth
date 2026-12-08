@@ -199,7 +199,46 @@ gets the record with the world's data files, but not the file, so the server sen
 The client names its maps by the document's `town` and `landmark` lines, as it would its own copy
 of the overlay folder's.
 
-## 6. Where reimplementations differ
+## 6. Py: the extensions only Pyreal and Empyrean read
+
+Every message only Pyreal and Empyrean read travels under one opcode, `0x59500000` ("PY" in its
+high word, `00 00 50 59` on the wire). Every retail, ACE and Dereth opcode has a high word of zero,
+so none can reach it. After the opcode come a sub-opcode (word) and a flags word (0 so far; a
+reader ignores bits it doesn't know), then the body, which starts on the same 4-byte boundary the
+old messages' bodies did. A reader drops a sub-opcode it doesn't know. Neither side sends one the
+other has not asked for. The bytes both sides test against are
+`core/protocol/tests/fixtures/py_messages.txt`, the same file in both repositories.
+
+- **`0x0000` version** (both ways; client to server on queue 5, answered on queue 9): the newest
+  Py protocol the sender speaks and the oldest it still speaks (dwords; a reader ignores bytes
+  after them). The client sends it once its account is in, before entering the world, and the
+  server answers with its own. Both use the lower of the two newest versions, when that is at
+  least each side's oldest; otherwise the one that is too old is told so: a client below the
+  server's oldest tells its player to update. Both are at version 1.
+- **`0x0001` handshake** (client to server on queue 5, answered on queue 9): a packed list of
+  extension names (strings). The client sends the ones it knows right after its version; a server
+  that knows the message answers with those of them it has (none when the client's version is too
+  old or unsaid), and keeps them for the connection. A retail server drops both unread, and the
+  client then uses none. Empyrean has `ai_fellows` and `advocate_offers`.
+- **`0x0002` AI fellows** (`ai_fellows`; server to client, queue 9): the AI Players in the
+  player's company (in their fellowship, or following them), all of them each time and sent when
+  that changes: a packed list of the guid (dword), name (string), mode (string: `aggressive`,
+  `defensive`, `assist`, `heal` or `passive`) and whether it is in the fellowship (dword, 0 or 1).
+  The player sets a mode with the chat command `@aifellow <name|guid|all> <mode>`, which any
+  client can type; a fellowship's leader sets those in it, any player those following them.
+- **`0x0003` waypoint** (`advocate_offers`; server to client, queue 9): a waypoint an Advocate
+  offered and the player accepted in the game's Yes/No dialog: who offered it (guid dword, name
+  string), a label (string), and the spot as a cell (dword) and x, y and z in its landblock
+  (floats).
+- **`0x0004` journal entry** (`advocate_offers`; server to client, queue 9): a note an Advocate
+  offered and the player accepted: who offered it (guid dword, name string), a title and the text
+  (strings). A client without the extension is sent an accepted waypoint or note as a chat line.
+
+Before Py these were separate opcodes from `0xF7F8` up, which upstream Dereth's own messages were
+nearing. Until the release after Py's, Empyrean still reads an older Pyreal's `0xF7F8` handshake:
+it does not answer it, and tells that player once in the world to update Pyreal.
+
+## 7. Where reimplementations differ
 
 | topic | the client | common reimplementations |
 |---|---|---|

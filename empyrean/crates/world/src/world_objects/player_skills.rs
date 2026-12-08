@@ -641,6 +641,11 @@ pub fn award_skill_xp(
     amount: u32,
     alert_player: bool,
 ) {
+    // Not ACE: an AI Player stays the level it was made, so it is awarded no skill experience.
+    if crate::ai_players::is_ai_player(w, this.full()) {
+        return;
+    }
+
     let player_skill =
         creature_skill(w, this, skill, true).expect("GetCreatureSkill(skill) always answers");
 

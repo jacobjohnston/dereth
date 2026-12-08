@@ -119,6 +119,8 @@ pub fn handle(w: &mut World, message: &mut Payload<'_>, session: SessionId) -> H
                 return Ok(());
             };
 
+            // Not ACE: an AI Player in the fellowship it was meant for answers.
+            let members = fellowship_members.clone();
             // the sender's own echo goes out once, however many fellows squelch the sender
             let mut echoed = false;
             for fellowmember in fellowship_members {
@@ -143,6 +145,7 @@ pub fn handle(w: &mut World, message: &mut Payload<'_>, session: SessionId) -> H
                     send_channel_broadcast(w, session, group_chat_type, "", &message);
                 }
             }
+            crate::ai_players::chat::fellowship_line(w, player, &members, &message);
         }
         Channel::Vassals => {
             if !player_has_allegiance(w, player) {

@@ -126,10 +126,21 @@ pub fn grant_xp(
         return;
     }
 
+    // Not ACE: an AI Player far above the player it is with passes on no experience.
+    if crate::ai_players::is_ai_player(w, this.full()) && crate::ai_players::over_levelled(w, this)
+    {
+        return;
+    }
+
     if fellowship_share_xp(w, this) && share_type.contains(ShareType::Fellowship) {
         // this will divy up the XP, and re-call this function
         // with ShareType.Fellowship removed
         fellowship_split_xp(w, this, amount.cs_cast(), xp_type, share_type);
+        return;
+    }
+
+    // Not ACE: an AI Player stays the level it was made; its fellows still get their shares.
+    if crate::ai_players::is_ai_player(w, this.full()) {
         return;
     }
 
@@ -553,6 +564,8 @@ pub fn check_for_levelup(w: &mut World, this: ObjectGuid) {
     if player_has_allegiance_node(w, this) {
         allegiance_node_on_level_up(w, this);
     }
+    // Not ACE: its AI fellows see it.
+    crate::ai_players::journal::leveled(w, this, level_now);
 
     send(w, this, [level_up]);
 

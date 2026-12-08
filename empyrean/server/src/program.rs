@@ -1545,7 +1545,28 @@ fn start_status_endpoint(
         (false, true) => ", /health and /weenies",
         (false, false) => " and /health",
     };
-    match status_endpoint::start(addr, allowed_origins, portals, weenies, snapshot) {
+    // With `server.art_pack_path` set, that art pack too.
+    let art_pack = (!config.server.art_pack_path.trim().is_empty()).then(|| {
+        let pack = empyrean_server::art_pack::ServedArtPack::new(
+            &paths.resolve(&config.server.art_pack_path),
+        );
+        // Read once now, so a missing or oversize pack is told at start-up.
+        let _ = pack.current();
+        Arc::new(pack)
+    });
+    let lists = if art_pack.is_some() {
+        format!("{} and /art-pack", lists.replacen(" and ", ", ", 1))
+    } else {
+        lists.to_owned()
+    };
+    match status_endpoint::start_with_art_pack(
+        addr,
+        allowed_origins,
+        portals,
+        weenies,
+        art_pack,
+        snapshot,
+    ) {
         Ok(endpoint) => {
             log::info!(
                 "Status endpoint: http://{}/status{lists}",

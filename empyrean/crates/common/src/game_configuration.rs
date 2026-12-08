@@ -134,6 +134,11 @@ pub struct GameConfiguration {
     /// DIVERGE: an extra key; ACE publishes no weenie list.
     #[serde(rename = "PublishWeenies")]
     pub publish_weenies: bool,
+    /// Not ACE: an art pack the status endpoint serves as `GET /art-pack`, for clients that draw
+    /// one over their own; empty serves none.
+    /// DIVERGE: an extra key; ACE serves no art pack.
+    #[serde(rename = "ArtPackPath")]
+    pub art_pack_path: String,
 
     /// Not ACE: whether the server reads console commands from its standard input (default true).
     /// DIVERGE: ACE turns its console off with the environment variable `ACE_NONINTERACTIVE_CONSOLE`.
@@ -242,6 +247,7 @@ impl Default for GameConfiguration {
             status_public_url: String::new(),
             publish_portals: false,
             publish_weenies: false,
+            art_pack_path: String::new(),
             interactive_console: true,
             watchdog_seconds: 300,
             admin_channel: true,

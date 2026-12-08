@@ -316,8 +316,9 @@ fn a_client_that_keeps_overlays_is_sent_the_manifest_the_records_and_the_deletio
 
 /// The servers here start with the patch state the server's own start builds, though the files no
 /// overlay lies over are walked once for every test: over the retail dats with an overlay over the
-/// portal and cell files, every database's iterations, file sizes and compressed records are the
-/// server's own. Asked twice, so that the second answer is from the walks kept.
+/// portal and cell files, every database's iterations, unlisted iterations, file sizes and
+/// compressed records are the server's own. Asked twice, so that the second answer is from the
+/// walks kept.
 #[test]
 fn a_test_servers_start_state_with_the_walks_kept_for_every_test_is_the_servers_own() {
     use empyrean_common::config_manager::ConfigManager;
@@ -339,10 +340,14 @@ fn a_test_servers_start_state_with_the_walks_kept_for_every_test_is_the_servers_
     let mut own = DddManagerState::new();
     ddd_manager::initialize(&mut own, &dats);
     assert!(
-        own.dat_file_sizes[&DatDatabaseType::Language]
+        own.dat_file_sizes
             .values()
-            .any(|s| s.compressed_file_size > 0),
-        "the language file, with no overlay, is compressed"
+            .all(std::collections::HashMap::is_empty),
+        "no file is sized at start"
+    );
+    assert!(
+        !own.unlisted[&DatDatabaseType::Language].is_empty(),
+        "the language file's iterations are listed when a client misses them"
     );
     for _ in 0..2 {
         let mut kept = DddManagerState::new();
@@ -356,6 +361,10 @@ fn a_test_servers_start_state_with_the_walks_kept_for_every_test_is_the_servers_
             assert!(
                 own.iterations.get(&db) == kept.iterations.get(&db),
                 "{db:?}: iterations"
+            );
+            assert!(
+                own.unlisted.get(&db) == kept.unlisted.get(&db),
+                "{db:?}: unlisted iterations"
             );
             assert!(
                 own.dat_file_sizes.get(&db) == kept.dat_file_sizes.get(&db),
@@ -1833,7 +1842,8 @@ fn booted_saying(ts: &TestServer, id: ClientId) -> String {
 /// A Launch world on the October 31, 1999 portal file with no overlay builds nothing for patching
 /// at start, nor for a client on its own file or one it boots: it builds what the patch needs
 /// when the first client on the retail CD's portal file asks, a few dozen records, and that client
-/// is sent exactly what it would have been sent had the whole patch state been built at start.
+/// is sent exactly what it would have been sent had the patch state been built at start, which
+/// sizes no more records.
 #[test]
 fn a_launch_world_without_an_overlay_builds_its_patch_only_for_the_first_client_on_the_retail_cds_file(
 ) {
@@ -1881,7 +1891,10 @@ fn a_launch_world_without_an_overlay_builds_its_patch_only_for_the_first_client_
     assert_eq!(data.len(), step.added.len() + step.changed.len());
     assert!(sized <= data.len() + 16, "{sized} records sized");
     let (full_begin, full_data, full_sized) = patched(true);
-    assert!(full_sized > 100_000, "{full_sized}");
+    assert!(
+        full_sized <= full_data.len() + 16,
+        "{full_sized} records sized"
+    );
     assert_eq!((begin, data), (full_begin, full_data));
 }
 

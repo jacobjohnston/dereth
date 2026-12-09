@@ -1039,6 +1039,19 @@ pub fn handle_cast_spell_boost(
         }
     }
 
+    // Not ACE: the damage feed, for a harm.
+    if boost < 0 {
+        report_drain(
+            w,
+            this,
+            target_creature,
+            spell.vital_damage_type(),
+            boost.wrapping_neg().cast_unsigned(),
+            spell,
+            dereth_protocol::extensions::DamageHit::SOURCE_SPELL,
+        );
+    }
+
     if let Some(player) = player {
         let caster_message = if player != target_creature {
             if spell.is_beneficial() {
@@ -1144,6 +1157,38 @@ pub fn handle_cast_spell_boost(
     }
 
     handle_boost_transfer_death(w, this, creature, Some(target_creature));
+}
+
+/// Not ACE: reports a harm or drain of `amount` from `vital` (`Health`, `Stamina` or `Mana`) to the
+/// damage feed.
+fn report_drain(
+    w: &mut World,
+    attacker: ObjectGuid,
+    target: ObjectGuid,
+    vital: DamageType,
+    amount: u32,
+    spell: &Spell,
+    source: u8,
+) {
+    use dereth_protocol::extensions::DamageHit;
+    let v = match vital {
+        DamageType::Stamina => DamageHit::STAMINA,
+        DamageType::Mana => DamageHit::MANA,
+        _ => DamageHit::HEALTH,
+    };
+    crate::damage_feed::report(
+        w,
+        DamageHit {
+            attacker: attacker.full(),
+            target: target.full(),
+            vital: v,
+            source,
+            flags: 0,
+            amount,
+            damage_type: crate::damage_feed::damage_type(vital),
+            spell_id: spell.id(),
+        },
+    );
 }
 
 /// Returns the boost resistance for a damage type.
@@ -1447,6 +1492,24 @@ pub fn handle_cast_spell_transfer(
         }
     };
 
+    // Not ACE: the damage feed, for a drain from another.
+    if is_drain && transfer_source != this {
+        let vital = match spell.source() {
+            PropertyAttribute2nd::Mana => DamageType::Mana,
+            PropertyAttribute2nd::Stamina => DamageType::Stamina,
+            _ => DamageType::Health,
+        };
+        report_drain(
+            w,
+            this,
+            transfer_source,
+            vital,
+            src_vital_change,
+            spell,
+            dereth_protocol::extensions::DamageHit::SOURCE_DRAIN,
+        );
+    }
+
     // Apply the scaled change in vitals to the caster
     let dest_vital = match spell.destination() {
         PropertyAttribute2nd::Mana => {
@@ -1633,9 +1696,25 @@ pub fn handle_cast_spell_projectile(
         let drain = |w: &mut World, key: PropertyAttribute2nd| -> u32 {
             let current = vital_current(w, c(), key);
             let try_damage = round_to_i32(f64::from(f32_of(current) * spell.drain_percentage()));
-            creature_update_vital_delta(w, c(), key, try_damage.wrapping_neg())
+            let drained = creature_update_vital_delta(w, c(), key, try_damage.wrapping_neg())
                 .wrapping_neg()
-                .cast_unsigned()
+                .cast_unsigned();
+            // Not ACE: the damage feed, for the caster's own cost.
+            let vital = match key {
+                PropertyAttribute2nd::MaxMana => DamageType::Mana,
+                PropertyAttribute2nd::MaxStamina => DamageType::Stamina,
+                _ => DamageType::Health,
+            };
+            report_drain(
+                w,
+                c(),
+                c(),
+                vital,
+                drained,
+                spell,
+                dereth_protocol::extensions::DamageHit::SOURCE_DRAIN,
+            );
+            drained
         };
 
         if has_damage_flag(spell.damage_type(), DamageType::Mana) {

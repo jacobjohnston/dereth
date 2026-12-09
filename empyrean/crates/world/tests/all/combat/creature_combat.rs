@@ -1546,6 +1546,8 @@ fn armour_without_a_nether_multiplier_counts_as_one_against_nether() {
     );
 }
 
+mod damage_feed;
+
 mod cloak_proc_floor {
     use crate::support::content_interactions::*;
 

@@ -1789,6 +1789,57 @@ pub fn apply_healing_tick(
     }
 }
 
+/// Not ACE: a creature's health now; 0 when it is gone.
+fn health_of(w: &World, creature: ObjectGuid) -> u32 {
+    w.objects.get(creature).map_or(0, |o| o.health().current(o))
+}
+
+/// Not ACE: reports a DoT tick to the damage feed, one hit for each damager, which add up to
+/// `applied`; the last is the killing blow when the target's health is 0 after it.
+fn report_dot_tick(
+    w: &mut World,
+    target: ObjectGuid,
+    damagers: &[(ObjectGuid, f32)],
+    spells: &[u32],
+    damage_type: DamageType,
+    applied: u32,
+) {
+    use dereth_protocol::extensions::DamageHit;
+    if applied == 0 || damagers.is_empty() {
+        return;
+    }
+    let killed = health_of(w, target) == 0;
+    let (source, wire_type) = if damage_type == DamageType::Nether {
+        (DamageHit::SOURCE_NETHER_DOT, DamageType::Nether)
+    } else {
+        (DamageHit::SOURCE_DOT, DamageType::Health)
+    };
+    let mut left = applied;
+    for (i, (damager, amount)) in damagers.iter().enumerate() {
+        let last = i + 1 == damagers.len();
+        let rounded: u32 = round(f64::from(*amount)).cs_cast();
+        let share = if last { left } else { rounded.min(left) };
+        left -= share;
+        let mut flags = DamageHit::FLAG_PERIODIC;
+        if last && killed {
+            flags |= DamageHit::FLAG_KILLING_BLOW;
+        }
+        crate::damage_feed::report_as_is(
+            w,
+            DamageHit {
+                attacker: damager.full(),
+                target: target.full(),
+                vital: DamageHit::HEALTH,
+                source,
+                flags,
+                amount: share,
+                damage_type: crate::damage_feed::damage_type(wire_type),
+                spell_id: spells.get(i).copied().unwrap_or(0),
+            },
+        );
+    }
+}
+
 /// Applies 1 tick of damage from a DoT spell (`aetheria` defaults to false).
 // ACE: EnchantmentManager.ApplyDamageTick
 pub fn apply_damage_tick(
@@ -1808,6 +1859,8 @@ pub fn apply_damage_tick(
     let mut is_dead = false;
     // `Dictionary<WorldObject, float>`: insertion order, nothing is removed
     let mut damagers: Vec<(ObjectGuid, f32)> = Vec::new();
+    // Not ACE: each damager's first spell, for the damage feed.
+    let mut spells: Vec<u32> = Vec::new();
 
     let target_player = is_player(w, this).then_some(this);
 
@@ -1919,7 +1972,10 @@ pub fn apply_damage_tick(
 
         match damagers.iter_mut().find(|(g, _)| *g == damager) {
             Some((_, v)) => *v += tick_amount,
-            None => damagers.push((damager, tick_amount)),
+            None => {
+                damagers.push((damager, tick_amount));
+                spells.push(enchantment.spell_id.cast_unsigned());
+            }
         }
 
         let amount: u32 = round(f64::from(tick_amount)).cs_cast();
@@ -1932,6 +1988,8 @@ pub fn apply_damage_tick(
         }
     }
 
+    let health_before = health_of(w, creature);
+
     // No damage to an invincible creature.
     if !obj(w, creature).invincible() {
         crate::dispatch::take_damage_over_time::take_damage_over_time(
@@ -1941,6 +1999,17 @@ pub fn apply_damage_tick(
             damage_type,
         );
     }
+
+    // Not ACE: the damage feed, each damager's share of what the tick took, before a death
+    // returns below.
+    report_dot_tick(
+        w,
+        creature,
+        &damagers,
+        &spells,
+        damage_type,
+        health_before.saturating_sub(health_of(w, creature)),
+    );
 
     if w.objects
         .get(creature)

@@ -1,9 +1,11 @@
-# Py messages (opcode 0x59500000, then a u16 sub-opcode and u16 flags), Version (sub-opcode 0x0000)
-# and Extensions (0x0001). Empyrean's and Pyreal's protocol crates both read the ok cases as their
-# columns say and write the same bytes back (a line with unknown flags or later fields only reads);
-# the bad ones are refused. The same file is in both repositories.
+# Py messages (opcode 0x59500000, then a u16 sub-opcode and u16 flags), Version (sub-opcode 0x0000),
+# Extensions (0x0001), Healths (0x0008) and HealthWatch (0x0009). Empyrean's and Pyreal's protocol
+# crates both read the ok cases as their columns say and write the same bytes back (a line with
+# unknown flags or later fields only reads); the bad ones are refused. The same file is in both repositories.
 # Columns (tab-separated): ok or bad, a name, the message kind, the fields (version,oldest for a
-# version; comma-separated names or - for extensions; - for bad), the whole message in hex.
+# version; comma-separated names or - for extensions; full or part, a semicolon, then guid=share in
+# hex and decimal, comma-separated, or -, for healths; on for a health watch; - for bad), the whole
+# message in hex.
 ok	version_1	version	1,1	00005059000000000100000001000000
 ok	a_later_version_still_speaking_1	version	3,1	00005059000000000300000001000000
 ok	a_later_field_after_the_version	version	2,1	0000505900000000020000000100000007000000
@@ -16,3 +18,13 @@ ok	the_ai_players_two	extensions	ai_fellows,advocate_offers	00005059010000000200
 ok	all_five	extensions	ai_fellows,advocate_offers,quest_timers,automation_status,character_looks	0000505901000000050000000a0061695f66656c6c6f77730f006164766f636174655f6f66666572730000000c0071756573745f74696d657273000011006175746f6d6174696f6e5f737461747573000f006368617261637465725f6c6f6f6b73000000
 bad	a_count_past_the_end	extensions	-	0000505901000000ffff0000
 bad	a_version_read_as_extensions	extensions	-	00005059000000000000000000000000
+ok	a_snapshot	healths	full;80000100=0.25,50000002=1	00005059080000000100000002000000000100800000803e020000500000803f
+ok	one_change	healths	part;80000100=0.5	00005059080000000000000001000000000100800000003f
+ok	an_empty_snapshot	healths	full;-	00005059080000000100000000000000
+ok	a_later_flag_and_field	healths	part;80000100=0	00005059080000000000008001000000000100800000000007000000
+bad	healths_cut_short	healths	-	0000505908000000000000000100000000010080
+bad	a_watch_read_as_healths	healths	-	00005059090000000100000000000000
+ok	watch_off	health_watch	0	000050590900000000000000
+ok	watch_on	health_watch	1	000050590900000001000000
+ok	a_later_field_after_the_watch	health_watch	1	00005059090000000100000005000000
+bad	watch_with_no_body	health_watch	-	0000505909000000

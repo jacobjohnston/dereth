@@ -148,6 +148,10 @@ pub fn track_object(w: &mut World, this: ObjectGuid, world_object: ObjectGuid, d
         adminvision,
     );
     game_message::enqueue_send(w, session, msg);
+    // Not ACE: its health, for a client with the health bars extension.
+    if is_creature {
+        crate::health_bars::tracked(w, session, world_object);
+    }
 
     //Console.WriteLine($"Player {Name} - TrackObject({worldObject.Name})");
 

@@ -250,7 +250,7 @@ other has not asked for. The bytes both sides test against are
   that knows the message answers with those of them it has (none when the client's version is too
   old or unsaid), and keeps them for the connection. A retail server drops both unread, and the
   client then uses none. Empyrean has `ai_fellows`,
-  `advocate_offers`, `automation_status` and `character_looks`.
+  `advocate_offers`, `automation_status`, `character_looks` and `health_bars`.
 - **`0x0002` AI fellows** (`ai_fellows`; server to client, queue 9): the AI Players in the
   player's company (in their fellowship, or following them), all of them each time and sent when
   that changes: a packed list of the guid (dword), name (string), mode (string: `aggressive`,
@@ -289,6 +289,23 @@ other has not asked for. The bytes both sides test against are
   the character as it would enter the world, describes it and takes it out again in one world
   action, so the look is the one the world would show. Retail's `0xF658` names the characters
   only, and retail's character select showed no model.
+- **`0x0008` healths** (`health_bars`; server to client, queue 9, in the world): the health of
+  the creatures, players and pets the client knows, each as a share of its most from 0 to 1, as
+  UpdateHealth `0x01C0` gives the selected one. Flags (dword: bit 0 set for a full snapshot; a
+  reader ignores bits it doesn't know), then a packed list of the guid (dword) and share (float).
+  A reader ignores bytes after the list. A snapshot lists every live creature the client knows
+  that it could select, at full health or not, and comes once the player is in the world and
+  again when the client turns the watch back on or enters with another character. After it, about
+  every half second, come those whose share moved by at least 0.01 since the client was last sent
+  it, or came back to full, and those first sent to the client (CreateObject) below full; a
+  creature never listed is at full. The dead, the server-only, the player's own character and
+  anything outside the client's known objects are left out. It reveals only what selecting
+  shows, with no skill check: never current or most health, which only an assess gives. Retail
+  sends `0x01C0` only for the selected creature, which the extension leaves unchanged.
+- **`0x0009` health watch** (`health_bars`; client to server, queue 5, in the world): a dword, 0
+  to stop `0x0008` and anything else to start it again with a snapshot. A reader ignores bytes
+  after it. The watch is on once the extension is agreed, so a client with its bars off sends 0
+  when it enters the world.
 
 Before Py these were separate opcodes from `0xF7F8` up, which upstream Dereth's own messages were
 nearing. Until the release after Py's, Empyrean still reads an older Pyreal's `0xF7F8` handshake:

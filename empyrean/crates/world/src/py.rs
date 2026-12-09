@@ -42,6 +42,12 @@ pub static HANDLERS: &[PyHandler] = &[
         state: SessionState::WorldConnected,
         handler: crate::automation_status::handle,
     },
+    PyHandler {
+        sub: sub::HEALTH_WATCH,
+        name: "Py_HealthWatch",
+        state: SessionState::WorldConnected,
+        handler: crate::health_bars::handle,
+    },
 ];
 
 /// A Py message from `session`: run its handler when the session is in that handler's state, as

@@ -139,6 +139,8 @@ pub struct World {
     pub world_lists: Option<crate::managers::world_lists::Lists>,
     /// Not ACE: the AI Players (see `crate::ai_players`).
     pub ai_players: crate::ai_players::AiPlayersState,
+    /// Not ACE: the health bars extension (see `crate::health_bars`).
+    pub health_bars: crate::health_bars::HealthBarsState,
 }
 
 /// `DatabaseManager.Authentication` and `DatabaseManager.AutoPromoteNextAccountToAdmin`.
@@ -246,6 +248,7 @@ impl World {
             second_heritage_skills: std::sync::OnceLock::new(),
             world_lists: None,
             ai_players: crate::ai_players::AiPlayersState::default(),
+            health_bars: crate::health_bars::HealthBarsState::default(),
         }
     }
 }

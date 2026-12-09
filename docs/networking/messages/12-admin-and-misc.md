@@ -250,7 +250,7 @@ other has not asked for. The bytes both sides test against are
   that knows the message answers with those of them it has (none when the client's version is too
   old or unsaid), and keeps them for the connection. A retail server drops both unread, and the
   client then uses none. Empyrean has `ai_fellows`,
-  `advocate_offers`, `automation_status` and `character_looks`.
+  `advocate_offers`, `automation_status`, `character_looks` and `damage_dealt`.
 - **`0x0002` AI fellows** (`ai_fellows`; server to client, queue 9): the AI Players in the
   player's company (in their fellowship, or following them), all of them each time and sent when
   that changes: a packed list of the guid (dword), name (string), mode (string: `aggressive`,
@@ -289,6 +289,19 @@ other has not asked for. The bytes both sides test against are
   the character as it would enter the world, describes it and takes it out again in one world
   action, so the look is the one the world would show. Retail's `0xF658` names the characters
   only, and retail's character select showed no model.
+- **`0x000A` damage dealt** (`damage_dealt`; server to client, queue 9): the hits since the last
+  one, sent once a world tick when there are any, at most 64 (the rest of that tick's are left out
+  and counted in the server's debug log). A packed list of 24-byte hits: the attacker (guid dword,
+  0 when none), the target (guid dword), the vital (byte: 1 health, 2 stamina, 3 mana), the source
+  (byte: 0 other, 1 melee, 2 missile, 3 spell, 4 drain, 5 damage over time, 6 nether damage over
+  time), flags (word: 0x1 critical, 0x2 killing blow, 0x4 sneak attack, 0x8 overpower, 0x10
+  periodic), the amount the vital actually went down by (dword), the damage type as retail numbers
+  it (dword) and the spell (dword, 0 when none). A reader ignores bytes after the list. A player is
+  sent the hits they dealt or took and those their combat pet dealt or took; no one else's. Each
+  projectile of a spell is its own hit, damage over time is one hit a damager a tick, a drain names
+  the vital it took from, and the killing blow (its target's health 0 after it) carries its amount.
+  Retail's chat and combat messages are sent as before: they name the target only, leave out the
+  amount of a killing melee, missile or war hit, and put stamina and mana damage in chat text.
 
 Before Py these were separate opcodes from `0xF7F8` up, which upstream Dereth's own messages were
 nearing. Until the release after Py's, Empyrean still reads an older Pyreal's `0xF7F8` handshake:

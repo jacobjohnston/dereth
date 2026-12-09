@@ -126,6 +126,8 @@ pub struct SessionData {
     pub old_pyreal: bool,
     /// Not ACE: what this session's client last said of its automation (Py `0x0006`).
     pub automation: Option<crate::automation_status::Reported>,
+    /// Not ACE: the hits waiting for this session's next damage feed (Py `0x000A`).
+    pub damage_feed: crate::damage_feed::Queue,
 }
 
 impl Default for SessionData {
@@ -166,6 +168,7 @@ impl Default for SessionData {
             py_version: None,
             old_pyreal: false,
             automation: None,
+            damage_feed: crate::damage_feed::Queue::default(),
         }
     }
 }

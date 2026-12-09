@@ -4,7 +4,7 @@
 //! the world. An older Pyreal's `0xF7F8` is not answered and its player is told to update.
 
 use dereth_protocol::extensions::{
-    sub, sub_opcode, DerethExtensions, PyVersion, ADVOCATE_OFFERS, AI_FELLOWS,
+    sub, sub_opcode, DerethExtensions, PyVersion, ADVOCATE_OFFERS, AI_FELLOWS, DAMAGE_DEALT,
 };
 use dereth_protocol::write_blob;
 use empyrean_entity::ObjectGuid;
@@ -132,4 +132,23 @@ fn an_older_pyreal_is_not_answered_and_is_told_once_in_the_world_to_update() {
     assert!(told[0].2.windows(14).any(|win| win == b"Update Pyreal "));
     empyrean_world::py::on_enter_world(&mut w, ObjectGuid::new(PLAYER));
     assert!(take_sent().is_empty(), "once a session");
+}
+
+#[test]
+fn a_client_naming_damage_dealt_is_answered_with_it() {
+    let mut w = world_with(SessionState::AuthConnected, false);
+    start_capture();
+    dispatch(&mut w, version(PyVersion::OURS));
+    dispatch(
+        &mut w,
+        write_blob(&DerethExtensions {
+            names: vec![DAMAGE_DEALT.to_owned()],
+        })
+        .expect("encode"),
+    );
+    assert_eq!(answered_names(&py_sent()), [DAMAGE_DEALT]);
+    assert_eq!(
+        w.sessions.get(S).expect("the session").extensions,
+        [DAMAGE_DEALT]
+    );
 }

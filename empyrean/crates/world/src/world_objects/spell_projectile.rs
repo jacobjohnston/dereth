@@ -1440,6 +1440,39 @@ pub fn damage_target(
         //targetPlayer.Fellowship.OnVitalUpdate(targetPlayer);
     }
 
+    // Not ACE: the damage feed, before a killing blow's death below.
+    {
+        use dereth_protocol::extensions::DamageHit;
+        let vital = match spell.category() {
+            SpellCategory::StaminaLowering => DamageHit::STAMINA,
+            SpellCategory::ManaLowering => DamageHit::MANA,
+            _ => DamageHit::HEALTH,
+        };
+        let mut flags = 0;
+        if critical {
+            flags |= DamageHit::FLAG_CRIT;
+        }
+        if sneak_attack_mod > 1.0 {
+            flags |= DamageHit::FLAG_SNEAK;
+        }
+        if overpower {
+            flags |= DamageHit::FLAG_OVERPOWER;
+        }
+        crate::damage_feed::report(
+            w,
+            DamageHit {
+                attacker: projectile_source.map_or(0, ObjectGuid::full),
+                target: target.full(),
+                vital,
+                source: DamageHit::SOURCE_SPELL,
+                flags,
+                amount,
+                damage_type: crate::damage_feed::damage_type(spell.damage_type()),
+                spell_id: spell.id(),
+            },
+        );
+    }
+
     // Not ACE's (a fix, V272): the chat lines report the vital change actually applied,
     // not the rolled damage ACE put back here "for debugging"; in the retail captures a drain that
     // emptied the pool reported what was left (down to "drains 0"). A killing blow still sends no

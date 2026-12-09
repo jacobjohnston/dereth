@@ -1,9 +1,13 @@
-# Py messages (opcode 0x59500000, then a u16 sub-opcode and u16 flags), Version (sub-opcode 0x0000)
-# and Extensions (0x0001). Empyrean's and Pyreal's protocol crates both read the ok cases as their
-# columns say and write the same bytes back (a line with unknown flags or later fields only reads);
-# the bad ones are refused. The same file is in both repositories.
-# Columns (tab-separated): ok or bad, a name, the message kind, the fields (version,oldest for a
-# version; comma-separated names or - for extensions; - for bad), the whole message in hex.
+# Py messages (opcode 0x59500000, then a u16 sub-opcode and u16 flags): Version (sub-opcode
+# 0x0000), Extensions (0x0001), LootAll (0x000B) and LootAllResult (0x000C). Empyrean's and
+# Pyreal's protocol crates both read the ok cases as their columns say and write the same bytes
+# back (a line with unknown flags or later fields only reads); the bad ones are refused. The same
+# file is in both repositories.
+# Columns (tab-separated): ok or bad, a name, the message kind, the fields, the whole message in
+# hex. The fields are version,oldest for a version; comma-separated names or - for extensions;
+# request,container,flags,items for a LootAll (items joined by + or -); and
+# request,container,end;taken;refused for a LootAllResult (entries joined by |, each taken one
+# item/into/amount and each refused one item/error/text, a list - when empty). - for a bad line.
 ok	version_1	version	1,1	00005059000000000100000001000000
 ok	a_later_version_still_speaking_1	version	3,1	00005059000000000300000001000000
 ok	a_later_field_after_the_version	version	2,1	0000505900000000020000000100000007000000
@@ -16,3 +20,13 @@ ok	the_ai_players_two	extensions	ai_fellows,advocate_offers	00005059010000000200
 ok	all_five	extensions	ai_fellows,advocate_offers,quest_timers,automation_status,character_looks	0000505901000000050000000a0061695f66656c6c6f77730f006164766f636174655f6f66666572730000000c0071756573745f74696d657273000011006175746f6d6174696f6e5f737461747573000f006368617261637465725f6c6f6f6b73000000
 bad	a_count_past_the_end	extensions	-	0000505901000000ffff0000
 bad	a_version_read_as_extensions	extensions	-	00005059000000000000000000000000
+ok	everything_in_a_corpse	loot_all	7,0x80000100,0,-	000050590b00000007000000000100800000000000000000
+ok	two_named_items	loot_all	8,0x80000100,0,0x80000101+0x80000102	000050590b000000080000000001008000000000020000000101008002010080
+ok	a_later_field_after_the_list	loot_all	9,0x80000100,0,-	000050590b0000000900000000010080000000000000000005000000
+bad	loot_all_truncated	loot_all	-	000050590b0000000700000000010080
+bad	an_item_count_past_the_end	loot_all	-	000050590b000000070000000001008000000000ffff0000
+ok	all_taken	loot_all_result	7,0x80000100,0;0x80000101/0x50000001/1|0x80000102/0x80000300/30;-	000050590c0000000700000000010080000000000200000001010080010000500100000002010080000300801e00000000000000
+ok	pack_full_with_a_unique_left	loot_all_result	8,0x80000100,1;0x80000101/0x50000001/1;0x80000103/0x0584/You cannot pick up more of that item!	000050590c000000080000000001008001000000010000000101008001000050010000000100000003010080840500002500596f752063616e6e6f74207069636b207570206d6f7265206f662074686174206974656d2100
+ok	busy_with_nothing_taken	loot_all_result	9,0x80000100,4;-;-	000050590c0000000900000000010080040000000000000000000000
+ok	a_later_field_after_the_refused	loot_all_result	9,0x80000100,4;-;-	000050590c000000090000000001008004000000000000000000000001000000
+bad	loot_all_result_without_its_lists	loot_all_result	-	000050590c000000070000000001008000000000

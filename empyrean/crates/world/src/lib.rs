@@ -23,7 +23,8 @@
 //! ACE's `WorldObject` class tree; [`sessions`] is the game half of ACE's `Session`; and
 //! [`federation`] is the Dereth Network's world half (not ACE); [`loot_pools`] draws a world's
 //! own loot pools and kind mixes in place of ACE's tables (not ACE); [`automation_status`] keeps
-//! what each Pyreal client says of its automation (not ACE). The ported folders keep ACE's
+//! what each Pyreal client says of its automation (not ACE); [`loot_all`] takes everything from an
+//! open corpse or chest in one request (not ACE). The ported folders keep ACE's
 //! layout: [`entity`], [`factories`], [`managers`], [`network`], [`physics`] and
 //! [`world_objects`].
 
@@ -33,6 +34,7 @@ pub mod automation_status;
 pub mod character_looks;
 pub mod dispatch;
 pub mod federation;
+pub mod loot_all;
 pub mod loot_pools;
 pub mod object_store;
 pub mod sessions;

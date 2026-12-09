@@ -228,7 +228,7 @@ fn current_landblock(w: &World, g: ObjectGuid) -> Option<empyrean_entity::Landbl
     w.objects.get(g).and_then(|o| o.current_landblock)
 }
 
-fn weenie_type(w: &World, g: ObjectGuid) -> WeenieType {
+pub(crate) fn weenie_type(w: &World, g: ObjectGuid) -> WeenieType {
     obj(w, g).biota.weenie_type
 }
 
@@ -329,7 +329,7 @@ fn send_encumbrance(w: &mut World, this: ObjectGuid) {
 }
 
 /// `EnqueueBroadcast(new GameMessageSound(guid, sound))` on `broadcaster`.
-fn broadcast_sound(w: &mut World, broadcaster: ObjectGuid, sound: Sound) {
+pub(crate) fn broadcast_sound(w: &mut World, broadcaster: ObjectGuid, sound: Sound) {
     let m = game_message_sound(broadcaster, sound, 1.0);
     world_object_networking::enqueue_broadcast(w, broadcaster, true, &[m]);
 }
@@ -1303,7 +1303,7 @@ pub fn get_pickup_motion(
 /// This would be used if your pickup action first requires a MoveTo action. It will add a chain
 /// to broadcast the pickup motion and then add a delay for the animation length.
 // ACE: Player.AddPickupChainToMoveToChain
-fn add_pickup_chain_to_move_to_chain(
+pub(crate) fn add_pickup_chain_to_move_to_chain(
     w: &mut World,
     this: ObjectGuid,
     pickup_motion: MotionCommand,
@@ -1434,18 +1434,157 @@ pub fn enqueue_pickup_done(w: &mut World, this: ObjectGuid, pickup_motion: Motio
     action_chain.enqueue_chain(w);
 }
 
+/// Not ACE's: why an item move was refused. The single requests send it as ACE did; Loot All
+/// reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    /// The item the save-failed names.
+    pub item: u32,
+    /// The error the save-failed carries.
+    pub failed: WeenieError,
+    pub note: Note,
+}
+
+/// What a [`Refusal`] sends besides its save-failed, and in which order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Note {
+    None,
+    /// A weenie error first.
+    Error(WeenieError),
+    /// A transient line first.
+    Transient(String),
+    /// `The_IsCurrentlyInUse` first, naming the item.
+    InUse(String),
+    /// `MaxNumberOf_Hooked` after, naming the hook group.
+    HookGroup(String),
+    /// The quest manager's no-quest error, which is the save-failed.
+    NoQuest,
+    /// The quest manager's solve error for this quest: its lines, then a save-failed naming 0.
+    Solve(String),
+    /// Nothing at all: ACE sends nothing there.
+    Unsent,
+}
+
+/// The transient a move over the burden limit gets.
+pub const TOO_ENCUMBERED: &str = "You are too encumbered to carry that!";
+
+impl Refusal {
+    fn new(item: u32, failed: WeenieError) -> Self {
+        Self {
+            item,
+            failed,
+            note: Note::None,
+        }
+    }
+
+    fn unsent() -> Self {
+        Self {
+            item: 0,
+            failed: WeenieError::None,
+            note: Note::Unsent,
+        }
+    }
+
+    fn error(item: u32, error: WeenieError) -> Self {
+        Self {
+            item,
+            failed: WeenieError::None,
+            note: Note::Error(error),
+        }
+    }
+
+    fn transient(item: u32, text: impl Into<String>) -> Self {
+        Self {
+            item,
+            failed: WeenieError::None,
+            note: Note::Transient(text.into()),
+        }
+    }
+
+    /// Whether the item was over the burden limit.
+    #[must_use]
+    pub fn is_burden(&self) -> bool {
+        matches!(&self.note, Note::Transient(t) if t == TOO_ENCUMBERED)
+    }
+
+    /// Sends what the single request sends.
+    pub fn send(&self, w: &mut World, this: ObjectGuid) {
+        match &self.note {
+            Note::None => save_failed(w, this, self.item, self.failed),
+            Note::Error(e) => {
+                weenie_error(w, this, *e);
+                save_failed(w, this, self.item, self.failed);
+            }
+            Note::Transient(text) => {
+                transient(w, this, text);
+                save_failed(w, this, self.item, self.failed);
+            }
+            Note::InUse(item_name) => {
+                weenie_error_with_string(
+                    w,
+                    this,
+                    WeenieErrorWithString::The_IsCurrentlyInUse,
+                    item_name,
+                );
+                save_failed(w, this, self.item, self.failed);
+            }
+            Note::HookGroup(sentence) => {
+                save_failed(w, this, self.item, self.failed);
+                crate::world_objects::player_networking::send_weenie_error_with_string(
+                    w,
+                    this,
+                    WeenieErrorWithString::MaxNumberOf_Hooked,
+                    sentence,
+                );
+            }
+            Note::NoQuest => {
+                shims::quest_manager_handle_no_quest_error(w, this, ObjectGuid::new(self.item));
+            }
+            Note::Solve(quest) => shims::quest_manager_handle_solve_error(w, this, quest),
+            Note::Unsent => {}
+        }
+    }
+
+    /// The weenie error (a `WeenieErrorWithString` code for those) and the server's own text, as
+    /// Loot All reports it.
+    #[must_use]
+    pub fn reason(&self, w: &World, this: ObjectGuid) -> (u32, String) {
+        let code = |e: WeenieError| u32::try_from(e.0).unwrap_or(0);
+        match &self.note {
+            Note::None | Note::NoQuest | Note::Unsent => (code(self.failed), String::new()),
+            Note::Error(e) => (code(*e), String::new()),
+            Note::Transient(text) => (code(self.failed), text.clone()),
+            Note::InUse(item_name) => (
+                u32::try_from(WeenieErrorWithString::The_IsCurrentlyInUse.0).unwrap_or(0),
+                item_name.clone(),
+            ),
+            Note::HookGroup(sentence) => (
+                u32::try_from(WeenieErrorWithString::MaxNumberOf_Hooked.0).unwrap_or(0),
+                sentence.clone(),
+            ),
+            Note::Solve(quest) => {
+                let (e, lines) = crate::managers::quest_manager::solve_error(
+                    w,
+                    &crate::managers::quest_manager::QuestOwner::Creature(this),
+                    quest,
+                );
+                (code(e), lines.join(" "))
+            }
+        }
+    }
+}
+
 /// The objects `HandleActionPutItemInContainer_Verify` found (its `out` parameters).
 #[derive(Debug, Clone, Copy)]
-struct PutVerified {
-    item_root_owner: Option<ObjectGuid>,
-    item: ObjectGuid,
-    container_root_owner: Option<ObjectGuid>,
-    container: ObjectGuid,
-    item_was_equipped: bool,
+pub struct PutVerified {
+    pub item_root_owner: Option<ObjectGuid>,
+    pub item: ObjectGuid,
+    pub container_root_owner: Option<ObjectGuid>,
+    pub container: ObjectGuid,
+    pub item_was_equipped: bool,
 }
 
 // ACE: Player.HandleActionPutItemInContainer_Verify
-#[allow(clippy::too_many_lines)]
 fn handle_action_put_item_in_container_verify(
     w: &mut World,
     this: ObjectGuid,
@@ -1453,28 +1592,60 @@ fn handle_action_put_item_in_container_verify(
     container_guid: u32,
     placement: i32,
 ) -> Option<PutVerified> {
-    if shims::suicide_in_progress(w, this) {
-        weenie_error(w, this, WeenieError::YoureTooBusy);
-        save_failed(w, this, item_guid, WeenieError::None);
-        return None;
-    }
-
-    if shims::is_busy(w, this) {
-        let f = fields(w, this);
-        if f.pickup_state != PickupState::Return || f.next_pickup.is_some() {
-            weenie_error(w, this, WeenieError::YoureTooBusy);
-            save_failed(w, this, item_guid, WeenieError::None);
-        } else {
-            fields_mut(w, this).next_pickup = Some(Box::new(move |w: &mut World| {
-                handle_action_put_item_in_container(w, this, item_guid, container_guid, placement);
-            }));
-        }
-
+    if !busy_gate(w, this, item_guid, move |w: &mut World| {
+        handle_action_put_item_in_container(w, this, item_guid, container_guid, placement);
+    }) {
         return None;
     }
 
     //OnPutItemInContainer(itemGuid, containerGuid, placement);
 
+    put_verify(w, this, item_guid, container_guid)
+        .map_err(|r| r.send(w, this))
+        .ok()
+}
+
+/// The verify's busy check: refused while busy, except that one request made during a pickup's
+/// return to stance runs after it.
+fn busy_gate(
+    w: &mut World,
+    this: ObjectGuid,
+    item_guid: u32,
+    retry: impl FnOnce(&mut World) + Send + 'static,
+) -> bool {
+    if shims::suicide_in_progress(w, this) {
+        Refusal::error(item_guid, WeenieError::YoureTooBusy).send(w, this);
+        return false;
+    }
+
+    if shims::is_busy(w, this) {
+        let f = fields(w, this);
+        if f.pickup_state != PickupState::Return || f.next_pickup.is_some() {
+            Refusal::error(item_guid, WeenieError::YoureTooBusy).send(w, this);
+        } else {
+            fields_mut(w, this).next_pickup = Some(Box::new(retry));
+        }
+
+        return false;
+    }
+    true
+}
+
+/// Whether `this` is busy or dying, so takes nothing now.
+#[must_use]
+pub fn is_busy(w: &World, this: ObjectGuid) -> bool {
+    shims::suicide_in_progress(w, this) || shims::is_busy(w, this)
+}
+
+/// The verify's rules after the busy check: what moving `item_guid` into `container_guid` would
+/// move, or why not.
+#[allow(clippy::too_many_lines)]
+pub fn put_verify(
+    w: &World,
+    this: ObjectGuid,
+    item_guid: u32,
+    container_guid: u32,
+) -> Result<PutVerified, Refusal> {
     let item_found = find_object(
         w,
         this,
@@ -1495,9 +1666,7 @@ fn handle_action_put_item_in_container_verify(
     let container_root_owner = container_found.root_owner;
 
     let Some(item) = item_found.result else {
-        transient(w, this, "Source item not found!"); // Custom error message
-        save_failed(w, this, item_guid, WeenieError::None);
-        return None;
+        return Err(Refusal::transient(item_guid, "Source item not found!")); // Custom error message
     };
 
     if !item.is_dynamic() || obj(w, item).is_creature() || obj(w, item).stuck() {
@@ -1508,36 +1677,28 @@ fn handle_action_put_item_in_container_verify(
             item.full(),
             name(w, item)
         );
-        weenie_error(w, this, WeenieError::Stuck);
-        save_failed(w, this, item_guid, WeenieError::None);
-        return None;
+        return Err(Refusal::error(item_guid, WeenieError::Stuck));
     }
 
     if item_root_owner != Some(this)
         && container_root_owner == Some(this)
         && !has_enough_burden_to_add_to_inventory(w, this, item)
     {
-        transient(w, this, "You are too encumbered to carry that!");
-        save_failed(w, this, item_guid, WeenieError::None);
-        return None;
+        return Err(Refusal::transient(item_guid, TOO_ENCUMBERED));
     }
 
     let Some(container) = container else {
-        transient(w, this, "Target container not found!"); // Custom error message
-        save_failed(w, this, item_guid, WeenieError::None);
-        return None;
+        return Err(Refusal::transient(item_guid, "Target container not found!"));
+        // Custom error message
     };
 
     if obj(w, container).is_corpse() {
         let message = format!("You cannot put {} in that.", name(w, item));
-        transient(w, this, &message); // Custom error message
-        save_failed(w, this, item_guid, WeenieError::None);
-        return None;
+        return Err(Refusal::transient(item_guid, message)); // Custom error message
     }
 
     if shims::is_trading(w, this) && is_being_traded(w, this, item) {
-        save_failed(w, this, item_guid, WeenieError::TradeItemBeingTraded);
-        return None;
+        return Err(Refusal::new(item_guid, WeenieError::TradeItemBeingTraded));
     }
 
     if container_root_owner != Some(this) {
@@ -1545,33 +1706,27 @@ fn handle_action_put_item_in_container_verify(
         if item_root_owner == Some(this)
             && dispatch::is_attuned_or_contains_attuned::is_attuned_or_contains_attuned(w, item)
         {
-            save_failed(w, this, item_guid, WeenieError::AttunedItem);
-            return None;
+            return Err(Refusal::new(item_guid, WeenieError::AttunedItem));
         }
 
         if item_root_owner == Some(this)
             && obj(w, item).is_pet_device()
             && shims::pet_device_pet(w, item).is_some()
         {
-            transient(
-                w,
-                this,
+            return Err(Refusal::transient(
+                item_guid,
                 "You must unsummon your pet before you can transfer this item!",
-            );
-            save_failed(w, this, item_guid, WeenieError::None);
-            return None;
+            ));
         }
 
         if container_root_owner.is_some_and(|r| !obj(w, r).is_open()) {
-            save_failed(w, this, item_guid, WeenieError::TheContainerIsClosed);
-            return None;
+            return Err(Refusal::new(item_guid, WeenieError::TheContainerIsClosed));
         }
     }
 
     if let Some(corpse) = container_root_owner.filter(|&r| obj(w, r).is_corpse()) {
         if !shims::corpse_is_monster(w, corpse) {
-            save_failed(w, this, item_guid, WeenieError::Dead);
-            return None;
+            return Err(Refusal::new(item_guid, WeenieError::Dead));
         }
     }
 
@@ -1583,8 +1738,7 @@ fn handle_action_put_item_in_container_verify(
                 shims::house_current_hooks_usable(w, hook),
             );
             if max != -1 && current <= 0 {
-                save_failed(w, this, item_guid, WeenieError::YouHaveUsedAllTheHooks);
-                return None;
+                return Err(Refusal::new(item_guid, WeenieError::YouHaveUsedAllTheHooks));
             }
         }
 
@@ -1595,14 +1749,11 @@ fn handle_action_put_item_in_container_verify(
             let house_hook_group_current =
                 shims::house_get_hook_group_current_count(w, hook, item_hook_group);
             if house_hook_group_max != -1 && house_hook_group_current >= house_hook_group_max {
-                save_failed(w, this, item_guid, WeenieError::None);
-                crate::world_objects::player_networking::send_weenie_error_with_string(
-                    w,
-                    this,
-                    WeenieErrorWithString::MaxNumberOf_Hooked,
-                    &shims::hook_group_to_sentence(item_hook_group),
-                );
-                return None;
+                return Err(Refusal {
+                    item: item_guid,
+                    failed: WeenieError::None,
+                    note: Note::HookGroup(shims::hook_group_to_sentence(item_hook_group)),
+                });
             }
         }
     }
@@ -1612,8 +1763,7 @@ fn handle_action_put_item_in_container_verify(
         let c = obj(w, container);
         if !c.is_player() && !c.is_storage() {
             //Session.Network.EnqueueSend(new GameEventCommunicationTransientString(Session, $"You cannot put {item.Name} in that.")); // Custom error message
-            save_failed(w, this, item_guid, WeenieError::None);
-            return None;
+            return Err(Refusal::new(item_guid, WeenieError::None));
         }
     }
 
@@ -1621,12 +1771,11 @@ fn handle_action_put_item_in_container_verify(
         // container is on landscape, so you must have it open
         let c = obj(w, container);
         if !c.is_open() || c.viewer() != this.full() {
-            save_failed(w, this, item_guid, WeenieError::TheContainerIsClosed);
-            return None;
+            return Err(Refusal::new(item_guid, WeenieError::TheContainerIsClosed));
         }
     }
 
-    Some(PutVerified {
+    Ok(PutVerified {
         item_root_owner,
         item,
         container_root_owner,
@@ -1718,19 +1867,8 @@ pub fn handle_action_put_item_in_container(
                     return;
                 }
 
-                // Was this item picked up by someone else?
-                if item_root_owner.is_none() && current_landblock(w, item).is_none() {
-                    save_failed(w, this, item_guid, WeenieError::ActionCancelled);
-                    return;
-                }
-
-                if item_root_owner != Some(this)
-                    && container_root_owner == Some(this)
-                    && dispatch::is_unique_or_contains_unique::is_unique_or_contains_unique(w, item)
-                    && !check_uniques(w, this, &[item], None)
-                {
-                    // moving from world container to player
-                    save_failed(w, this, item_guid, WeenieError::None);
+                if let Err(r) = pickup_checks(w, this, &v) {
+                    r.send(w, this);
                     return;
                 }
 
@@ -1801,15 +1939,97 @@ pub fn handle_action_put_item_in_container(
 }
 
 /// The pickup chain's last action in `HandleActionPutItemInContainer`.
-#[allow(clippy::too_many_lines)]
 fn put_item_in_container_pickup_done(
     w: &mut World,
     this: ObjectGuid,
     v: PutVerified,
     item_as_container: Option<ObjectGuid>,
     placement: i32,
-    item_guid: u32,
+    _item_guid: u32,
     pickup_motion: MotionCommand,
+) {
+    if let Err(r) = put_after_pickup(w, this, v, item_as_container, placement, true) {
+        r.send(w, this);
+    }
+    enqueue_pickup_done(w, this, pickup_motion);
+}
+
+/// Not ACE's: the checks a take from the world runs after the walk, before the pickup: the item
+/// is still there, and a unique item fits.
+pub fn pickup_checks(w: &mut World, this: ObjectGuid, v: &PutVerified) -> Result<(), Refusal> {
+    let &PutVerified {
+        item_root_owner,
+        item,
+        container_root_owner,
+        ..
+    } = v;
+
+    // Was this item picked up by someone else?
+    if item_root_owner.is_none() && current_landblock(w, item).is_none() {
+        return Err(Refusal::new(item.full(), WeenieError::ActionCancelled));
+    }
+
+    if item_root_owner != Some(this)
+        && container_root_owner == Some(this)
+        && dispatch::is_unique_or_contains_unique::is_unique_or_contains_unique(w, item)
+        && !uniques_fit(w, this, &[item])
+    {
+        // moving from world container to player
+        return Err(Refusal::error(item.full(), WeenieError::TooManyUniqueItems));
+    }
+    Ok(())
+}
+
+/// Not ACE's: the rest of a take between the player and the world, after the pickup animation:
+/// the item is still there, a pack is not open to someone else, the quest stamp allows it, then
+/// the move and what follows it. `sound` is false for Loot All, which plays one for all.
+pub fn put_after_pickup(
+    w: &mut World,
+    this: ObjectGuid,
+    v: PutVerified,
+    item_as_container: Option<ObjectGuid>,
+    placement: i32,
+    sound: bool,
+) -> Result<(), Refusal> {
+    let PutVerified {
+        item_root_owner,
+        item,
+        ..
+    } = v;
+
+    // Was this item picked up by someone else?
+    if item_root_owner.is_none() && current_landblock(w, item).is_none() {
+        return Err(Refusal::new(item.full(), WeenieError::ActionCancelled));
+    }
+
+    // Checking to see if item to pick is an container itself and IsOpen
+    open_pack_check(w, this, item_as_container, item)?;
+
+    let (quest_solve, is_from_a_player_corpse) = quest_check(w, this, item, item_root_owner)?;
+
+    put_commit(w, this, v, placement)?;
+    after_put(
+        w,
+        this,
+        v,
+        item_as_container,
+        quest_solve,
+        is_from_a_player_corpse,
+        sound,
+    );
+    Ok(())
+}
+
+/// What a take or a drop sends and sets off once the item has moved.
+#[allow(clippy::too_many_lines)]
+fn after_put(
+    w: &mut World,
+    this: ObjectGuid,
+    v: PutVerified,
+    item_as_container: Option<ObjectGuid>,
+    quest_solve: bool,
+    is_from_a_player_corpse: bool,
+    sound: bool,
 ) {
     let PutVerified {
         item_root_owner,
@@ -1819,140 +2039,121 @@ fn put_item_in_container_pickup_done(
         ..
     } = v;
 
-    // Was this item picked up by someone else?
-    if item_root_owner.is_none() && current_landblock(w, item).is_none() {
-        save_failed(w, this, item_guid, WeenieError::ActionCancelled);
-        enqueue_pickup_done(w, this, pickup_motion);
-        return;
+    send_encumbrance(w, this);
+
+    if is_coin_or_container(w, item) {
+        shims::update_coin_value(w, this);
     }
 
-    // Checking to see if item to pick is an container itself and IsOpen
-    if !verify_container_open_status(w, this, item_as_container, item) {
-        enqueue_pickup_done(w, this, pickup_motion);
-        return;
-    }
-
-    let Some((quest_solve, is_from_a_player_corpse)) = verify_quest(w, this, item, item_root_owner)
-    else {
-        // InventoryServerSaveFailed previously sent in QuestManager
-        enqueue_pickup_done(w, this, pickup_motion);
-        return;
-    };
-
-    if do_handle_action_put_item_in_container(w, this, v, placement) {
-        send_encumbrance(w, this);
-
-        if is_coin_or_container(w, item) {
-            shims::update_coin_value(w, this);
-        }
-
-        if item_root_owner == Some(this) {
-            shims::emote_manager_on_drop(w, item, this);
+    if item_root_owner == Some(this) {
+        shims::emote_manager_on_drop(w, item, this);
+        if sound {
             broadcast_sound(w, this, Sound::DropItem);
-        } else if container_root_owner == Some(this) {
-            if let Some(item_as_container) = item_as_container {
-                // We're picking up a pack
-                if let Some(s) = session(w, this) {
-                    let m = game_event_view_contents(w, s, item_as_container);
-                    send(w, this, m);
-                }
-
-                for pack_item in container::inventory_values(w, item_as_container) {
-                    let m = game_message_create_object(w, pack_item, false, false);
-                    send(w, this, m);
-                }
+        }
+    } else if container_root_owner == Some(this) {
+        if let Some(item_as_container) = item_as_container {
+            // We're picking up a pack
+            if let Some(s) = session(w, this) {
+                let m = game_event_view_contents(w, s, item_as_container);
+                send(w, this, m);
             }
 
+            for pack_item in container::inventory_values(w, item_as_container) {
+                let m = game_message_create_object(w, pack_item, false, false);
+                send(w, this, m);
+            }
+        }
+
+        if sound {
             broadcast_sound(w, this, Sound::PickUpItem);
+        }
 
-            shims::emote_manager_on_pickup(w, item, this);
-            crate::world_objects::world_object_generators::notify_of_event(
-                w,
+        shims::emote_manager_on_pickup(w, item, this);
+        crate::world_objects::world_object_generators::notify_of_event(
+            w,
+            item,
+            RegenerationType::PickUp,
+        );
+
+        if quest_solve {
+            shims::emote_manager_on_quest(w, item, this);
+        }
+
+        if is_from_a_player_corpse {
+            let root = item_root_owner.expect("a corpse root owner");
+            log::info!(
+                "[CORPSE] {} (0x{}) picked up {} (0x{}) from {} (0x{})",
+                name(w, this),
+                this,
+                name(w, item),
                 item,
-                RegenerationType::PickUp,
+                name(w, root),
+                root
             );
-
-            if quest_solve {
-                shims::emote_manager_on_quest(w, item, this);
-            }
-
-            if is_from_a_player_corpse {
-                let root = item_root_owner.expect("a corpse root owner");
-                log::info!(
-                    "[CORPSE] {} (0x{}) picked up {} (0x{}) from {} (0x{})",
-                    name(w, this),
-                    this,
-                    name(w, item),
-                    item,
-                    name(w, root),
-                    root
-                );
-                dispatch::save_biota_to_database::save_biota_to_database(w, item, true);
-            }
+            dispatch::save_biota_to_database::save_biota_to_database(w, item, true);
         }
+    }
 
-        if shims::property_manager_get_bool(w, "house_hook_limit") {
-            let to_hook = Some(container).filter(|&c| obj(w, c).is_hook());
-            let from_hook = item_root_owner.filter(|&r| obj(w, r).is_hook());
-            if to_hook.is_some_and(|h| {
-                shims::house_max_hooks_usable(w, h) != -1
-                    && shims::house_current_hooks_usable(w, h) <= 0
-            }) {
-                crate::world_objects::player_networking::send_weenie_error(
+    if shims::property_manager_get_bool(w, "house_hook_limit") {
+        let to_hook = Some(container).filter(|&c| obj(w, c).is_hook());
+        let from_hook = item_root_owner.filter(|&r| obj(w, r).is_hook());
+        if to_hook.is_some_and(|h| {
+            shims::house_max_hooks_usable(w, h) != -1
+                && shims::house_current_hooks_usable(w, h) <= 0
+        }) {
+            crate::world_objects::player_networking::send_weenie_error(
+                w,
+                this,
+                WeenieError::YouAreNowUsingMaxHooks,
+            );
+        } else if from_hook.is_some_and(|h| {
+            shims::house_max_hooks_usable(w, h) != -1
+                && shims::house_current_hooks_usable(w, h) == 1
+        }) {
+            crate::world_objects::player_networking::send_weenie_error(
+                w,
+                this,
+                WeenieError::YouAreNoLongerUsingMaxHooks,
+            );
+        }
+    }
+
+    if shims::property_manager_get_bool(w, "house_hookgroup_limit") {
+        if obj(w, container).is_hook() {
+            let to_hook = container;
+            let item_hook_group = obj(w, item).hook_group().unwrap_or(HookGroupType::Undef);
+            let house_hook_group_max =
+                shims::house_get_hook_group_max_count(w, to_hook, item_hook_group);
+            let house_hook_group_current =
+                shims::house_get_hook_group_current_count(w, to_hook, item_hook_group);
+
+            if house_hook_group_max != -1 && house_hook_group_current >= house_hook_group_max {
+                crate::world_objects::player_networking::send_weenie_error_with_string(
                     w,
                     this,
-                    WeenieError::YouAreNowUsingMaxHooks,
-                );
-            } else if from_hook.is_some_and(|h| {
-                shims::house_max_hooks_usable(w, h) != -1
-                    && shims::house_current_hooks_usable(w, h) == 1
-            }) {
-                crate::world_objects::player_networking::send_weenie_error(
-                    w,
-                    this,
-                    WeenieError::YouAreNoLongerUsingMaxHooks,
+                    WeenieErrorWithString::MaxNumberOf_HookedUntilOneIsRemoved,
+                    &shims::hook_group_to_sentence(item_hook_group),
                 );
             }
-        }
+        } else if let Some(from_hook) = item_root_owner.filter(|&r| obj(w, r).is_hook()) {
+            let item_hook_group = obj(w, item).hook_group().unwrap_or(HookGroupType::Undef);
+            let house_hook_group_max =
+                shims::house_get_hook_group_max_count(w, from_hook, item_hook_group);
+            let house_hook_group_current =
+                shims::house_get_hook_group_current_count(w, from_hook, item_hook_group);
 
-        if shims::property_manager_get_bool(w, "house_hookgroup_limit") {
-            if obj(w, container).is_hook() {
-                let to_hook = container;
-                let item_hook_group = obj(w, item).hook_group().unwrap_or(HookGroupType::Undef);
-                let house_hook_group_max =
-                    shims::house_get_hook_group_max_count(w, to_hook, item_hook_group);
-                let house_hook_group_current =
-                    shims::house_get_hook_group_current_count(w, to_hook, item_hook_group);
-
-                if house_hook_group_max != -1 && house_hook_group_current >= house_hook_group_max {
-                    crate::world_objects::player_networking::send_weenie_error_with_string(
-                        w,
-                        this,
-                        WeenieErrorWithString::MaxNumberOf_HookedUntilOneIsRemoved,
-                        &shims::hook_group_to_sentence(item_hook_group),
-                    );
-                }
-            } else if let Some(from_hook) = item_root_owner.filter(|&r| obj(w, r).is_hook()) {
-                let item_hook_group = obj(w, item).hook_group().unwrap_or(HookGroupType::Undef);
-                let house_hook_group_max =
-                    shims::house_get_hook_group_max_count(w, from_hook, item_hook_group);
-                let house_hook_group_current =
-                    shims::house_get_hook_group_current_count(w, from_hook, item_hook_group);
-
-                if house_hook_group_max != -1
-                    && house_hook_group_current == house_hook_group_max.wrapping_sub(1)
-                {
-                    crate::world_objects::player_networking::send_weenie_error_with_string(
-                        w,
-                        this,
-                        WeenieErrorWithString::NoLongerMaxNumberOf_Hooked,
-                        &shims::hook_group_to_sentence(item_hook_group),
-                    );
-                }
+            if house_hook_group_max != -1
+                && house_hook_group_current == house_hook_group_max.wrapping_sub(1)
+            {
+                crate::world_objects::player_networking::send_weenie_error_with_string(
+                    w,
+                    this,
+                    WeenieErrorWithString::NoLongerMaxNumberOf_Hooked,
+                    &shims::hook_group_to_sentence(item_hook_group),
+                );
             }
         }
     }
-    enqueue_pickup_done(w, this, pickup_motion);
 }
 
 // ACE: Player.VerifyContainerOpenStatus
@@ -1962,6 +2163,19 @@ fn verify_container_open_status(
     item_as_container: Option<ObjectGuid>,
     item: ObjectGuid,
 ) -> bool {
+    open_pack_check(w, this, item_as_container, item)
+        .map_err(|r| r.send(w, this))
+        .is_ok()
+}
+
+/// `VerifyContainerOpenStatus` returning its refusal: a pack this player has open is closed
+/// first; one someone else has open can't be taken.
+fn open_pack_check(
+    w: &mut World,
+    this: ObjectGuid,
+    item_as_container: Option<ObjectGuid>,
+    item: ObjectGuid,
+) -> Result<(), Refusal> {
     // Checking to see if item to pick is an container itself and IsOpen
     if let Some(item_as_container) = item_as_container.filter(|&c| obj(w, c).is_open()) {
         if obj(w, item_as_container).viewer() == this.full() {
@@ -1969,18 +2183,14 @@ fn verify_container_open_status(
             dispatch::close::close(w, item_as_container, this);
         } else {
             // We're not who has it open. Can't pick up something someone else is viewing!
-            let item_name = name(w, item);
-            weenie_error_with_string(
-                w,
-                this,
-                WeenieErrorWithString::The_IsCurrentlyInUse,
-                &item_name,
-            );
-            save_failed(w, this, item.full(), WeenieError::None);
-            return false;
+            return Err(Refusal {
+                item: item.full(),
+                failed: WeenieError::None,
+                note: Note::InUse(name(w, item)),
+            });
         }
     }
-    true
+    Ok(())
 }
 
 /// Returns `Some((questSolve, isFromAPlayerCorpse))` where ACE returns true.
@@ -1991,13 +2201,28 @@ fn verify_quest(
     item: ObjectGuid,
     item_root_owner: Option<ObjectGuid>,
 ) -> Option<(bool, bool)> {
+    quest_check(w, this, item, item_root_owner)
+        .map_err(|r| r.send(w, this))
+        .ok()
+}
+
+/// `VerifyQuest` returning its refusal: `(questSolve, isFromAPlayerCorpse)`.
+fn quest_check(
+    w: &World,
+    this: ObjectGuid,
+    item: ObjectGuid,
+    item_root_owner: Option<ObjectGuid>,
+) -> Result<(bool, bool), Refusal> {
     let mut quest_solve = false;
     let mut is_from_a_player_corpse = false;
 
     if let Some(quest_restriction) = obj(w, item).quest_restriction() {
         if !shims::quest_manager_has_quest(w, this, &quest_restriction) {
-            shims::quest_manager_handle_no_quest_error(w, this, item);
-            return None;
+            return Err(Refusal {
+                item: item.full(),
+                failed: WeenieError::ItemRequiresQuestToBePickedUp,
+                note: Note::NoQuest,
+            });
         }
     }
 
@@ -2022,12 +2247,15 @@ fn verify_quest(
             if shims::quest_manager_can_solve(w, this, &quest) {
                 quest_solve = true;
             } else {
-                shims::quest_manager_handle_solve_error(w, this, &quest);
-                return None;
+                return Err(Refusal {
+                    item: 0,
+                    failed: WeenieError::None,
+                    note: Note::Solve(quest),
+                });
             }
         }
     }
-    Some((quest_solve, is_from_a_player_corpse))
+    Ok((quest_solve, is_from_a_player_corpse))
 }
 
 // ACE: Player.DoHandleActionPutItemInContainer
@@ -2037,6 +2265,25 @@ fn do_handle_action_put_item_in_container(
     v: PutVerified,
     placement: i32,
 ) -> bool {
+    put_commit(w, this, v, placement)
+        .map_err(|r| r.send(w, this))
+        .is_ok()
+}
+
+/// The refusal for an item with no room in `container`.
+#[must_use]
+pub fn no_room(w: &World, item: ObjectGuid) -> Refusal {
+    let message = format!("Unable to put {} into container", name(w, item));
+    Refusal::transient(item.full(), message) // Custom error message
+}
+
+/// `DoHandleActionPutItemInContainer` returning its refusal, sent once the item is back.
+fn put_commit(
+    w: &mut World,
+    this: ObjectGuid,
+    v: PutVerified,
+    placement: i32,
+) -> Result<(), Refusal> {
     let PutVerified {
         item_root_owner,
         item,
@@ -2069,9 +2316,11 @@ fn do_handle_action_put_item_in_container(
         };
 
         if try_dequip_object_with_networking(w, this, item, dequip_object_action).is_none() {
-            transient(w, this, "TryDequipObjectWithNetworking failed!"); // Custom error message
-            save_failed(w, this, item.full(), WeenieError::None);
-            return false;
+            // Custom error message
+            return Err(Refusal::transient(
+                item.full(),
+                "TryDequipObjectWithNetworking failed!",
+            ));
         }
     } else {
         // Movement is within the same pack or between packs in a container on the landblock
@@ -2082,9 +2331,11 @@ fn do_handle_action_put_item_in_container(
                 && item_root_creature
                     .is_none_or(|c| creature_equipment::try_dequip_object(w, c, item).is_none())
             {
-                transient(w, this, "TryRemoveFromInventory failed!"); // Custom error message
-                save_failed(w, this, item.full(), WeenieError::None);
-                return false;
+                // Custom error message
+                return Err(Refusal::transient(
+                    item.full(),
+                    "TryRemoveFromInventory failed!",
+                ));
             }
         }
 
@@ -2100,9 +2351,7 @@ fn do_handle_action_put_item_in_container(
     let burden_check = item_root_owner != Some(this) && container_root_owner == Some(this);
 
     if !container::try_add_to_inventory(w, container, item, placement, true, burden_check) {
-        let message = format!("Unable to put {} into container", name(w, item));
-        transient(w, this, &message); // Custom error message
-        save_failed(w, this, item.full(), WeenieError::None);
+        let refusal = no_room(w, item);
 
         if let (Some(prev_location), Some(prev_landblock)) = (prev_location, prev_landblock) {
             let mut landblock_return = ActionChain::new();
@@ -2136,7 +2385,7 @@ fn do_handle_action_put_item_in_container(
             );
         }
 
-        return false;
+        return Err(refusal);
     }
 
     if let Some(container_root_owner) = container_root_owner.filter(|&r| r != container) {
@@ -2168,7 +2417,7 @@ fn do_handle_action_put_item_in_container(
     let m2 = contain_id(w, this, item, container);
     send_many(w, this, std::iter::once(m1).chain(m2).collect());
 
-    true
+    Ok(())
 }
 
 /// This method processes the Game Action (F7B1) Drop Item (0x001B). This is raised when we:
@@ -4172,203 +4421,26 @@ pub fn handle_action_stackable_merge(
 ) {
     //Console.WriteLine($"HandleActionStackableMerge({mergeFromGuid:X8}, {mergeToGuid:X8}, {amount})");
 
-    if amount <= 0 {
-        log::warn!("Player 0x{}:{} tried to merge item with invalid amount ({amount}) 0x{merge_from_guid:08X}.", this.full(), name(w, this));
-        transient(w, this, "Merge amount not valid!"); // Custom error message
-        save_failed(w, this, merge_from_guid, WeenieError::None);
+    // Not ACE's: a merge waits for a pickup as a take does.
+    if !busy_gate(w, this, merge_from_guid, move |w: &mut World| {
+        handle_action_stackable_merge(w, this, merge_from_guid, merge_to_guid, amount);
+    }) {
         return;
     }
 
-    let source_found = find_object(
-        w,
-        this,
-        ObjectGuid::new(merge_from_guid),
-        SearchLocations::LocationsICanMove,
-    );
-    let target_found = find_object(
-        w,
-        this,
-        ObjectGuid::new(merge_to_guid),
-        SearchLocations::LocationsICanMove,
-    );
-    let (source_stack_root_owner, target_stack_root_owner) =
-        (source_found.root_owner, target_found.root_owner);
-
-    let Some(source_stack) = source_found.result else {
-        transient(w, this, "Source stack not found!"); // Custom error message
-        save_failed(w, this, merge_from_guid, WeenieError::None);
-        return;
-    };
-
-    if !source_stack.is_dynamic() || obj(w, source_stack).stuck() {
-        log::warn!(
-            "Player 0x{:08X}:{} tried to move item 0x{:08X}:{}.",
-            this.full(),
-            name(w, this),
-            source_stack.full(),
-            name(w, source_stack)
-        );
-        weenie_error(w, this, WeenieError::Stuck);
-        save_failed(w, this, merge_from_guid, WeenieError::None);
-        return;
-    }
-
-    if source_stack_root_owner != Some(this)
-        && target_stack_root_owner == Some(this)
-        && !has_enough_burden_to_add_to_inventory(w, this, source_stack)
-    {
-        transient(w, this, "You are too encumbered to carry that!");
-        save_failed(w, this, merge_from_guid, WeenieError::None);
-        return;
-    }
-
-    let Some(target_stack) = target_found.result else {
-        transient(w, this, "Target stack not found!"); // Custom error message
-        save_failed(w, this, merge_from_guid, WeenieError::None);
-        return;
-    };
-
-    if !target_stack.is_dynamic() || obj(w, target_stack).stuck() {
-        log::warn!(
-            "Player 0x{:08X}:{} tried to move item 0x{:08X}:{}.",
-            this.full(),
-            name(w, this),
-            target_stack.full(),
-            name(w, target_stack)
-        );
-        weenie_error(w, this, WeenieError::Stuck);
-        save_failed(w, this, merge_to_guid, WeenieError::None);
-        return;
-    }
-
-    if target_stack_root_owner.is_some_and(|r| obj(w, r).is_corpse()) {
-        let message = format!("You cannot put {} in that.", name(w, source_stack));
-        transient(w, this, &message); // Custom error message
-        save_failed(w, this, merge_from_guid, WeenieError::None);
-        return;
-    }
-
-    let source_is_stackable = obj(w, source_stack).is_stackable();
-    let target_is_stackable = obj(w, target_stack).is_stackable();
-    if !source_is_stackable || !target_is_stackable {
-        transient(w, this, "You cannot merge those items!"); // Custom error message
-        if source_is_stackable {
-            log::warn!(
-                "Player 0x{:08X}:{} tried to merge an item 0x{:08X}:{} that is not stackable.",
-                this.full(),
-                name(w, this),
-                target_stack.full(),
-                name(w, target_stack)
-            );
-            save_failed(w, this, merge_to_guid, WeenieError::None);
-        } else {
-            log::warn!(
-                "Player 0x{:08X}:{} tried to merge an item 0x{:08X}:{} that is not stackable.",
-                this.full(),
-                name(w, this),
-                source_stack.full(),
-                name(w, source_stack)
-            );
-            save_failed(w, this, merge_from_guid, WeenieError::None);
-        }
-        return;
-    }
-
-    if obj(w, source_stack).biota.weenie_class_id != obj(w, target_stack).biota.weenie_class_id {
-        log::warn!(
-            "Player 0x{:08X}:{} tried to merge different items 0x{:08X}:{} and 0x{:08X}:{}.",
-            this.full(),
-            name(w, this),
-            source_stack.full(),
-            name(w, source_stack),
-            target_stack.full(),
-            name(w, target_stack)
-        );
-        transient(w, this, "Stacks not compatible!"); // Custom error message
-        save_failed(
-            w,
-            this,
-            merge_from_guid,
-            WeenieError::YouCannotMergeDifferentStacks,
-        );
-        return;
-    }
-
-    let source_size = obj(w, source_stack).stack_size();
-    if source_size.is_none_or(|s| s == 0) {
-        log::warn!(
-            "Player 0x{:08X}:{} tried to merge invalid source item 0x{:08X}:{}.",
-            this.full(),
-            name(w, this),
-            source_stack.full(),
-            name(w, source_stack)
-        );
-        transient(w, this, "Stack not valid!"); // Custom error message
-        save_failed(w, this, merge_from_guid, WeenieError::None);
-        return;
-    }
-
-    let (target_size, target_max) = (
-        obj(w, target_stack).stack_size(),
-        obj(w, target_stack).max_stack_size(),
-    );
-    // `targetStack.StackSize == targetStack.MaxStackSize` is lifted: equal when both are null.
-    let target_full = match (target_size, target_max) {
-        (Some(s), Some(m)) => s == i32::from(m),
-        (None, None) => true,
-        _ => false,
-    };
-    if target_size.is_none_or(|s| s == 0) || target_full {
-        log::warn!(
-            "Player 0x{:08X}:{} tried to merge invalid target item 0x{:08X}:{}.",
-            this.full(),
-            name(w, this),
-            target_stack.full(),
-            name(w, target_stack)
-        );
-        transient(w, this, "Target not valid!"); // Custom error message
-        save_failed(w, this, merge_from_guid, WeenieError::None);
-        return;
-    }
-
-    if source_size.is_some_and(|s| s < amount) {
-        log::warn!(
-            "Player 0x{}:{} tried to merge item with invalid amount ({amount}) 0x{:08X}:{}.",
-            this.full(),
-            name(w, this),
-            source_stack.full(),
-            name(w, source_stack)
-        );
-        transient(w, this, "Merge amount not valid!"); // Custom error message
-        save_failed(w, this, merge_from_guid, WeenieError::None);
-        return;
-    }
-
-    if target_stack_root_owner == Some(this)
-        && !container::can_merge_to_inventory(w, this, source_stack, target_stack, amount)
-    {
-        save_failed(w, this, source_stack.full(), WeenieError::None);
-        return;
-    }
-
-    if shims::is_trading(w, this) {
-        if is_being_traded(w, this, source_stack) {
-            save_failed(w, this, merge_from_guid, WeenieError::TradeItemBeingTraded);
+    let m = match merge_verify(w, this, merge_from_guid, merge_to_guid, amount) {
+        Ok(m) => m,
+        Err(r) => {
+            r.send(w, this);
             return;
         }
-        if is_being_traded(w, this, target_stack) {
-            save_failed(w, this, merge_to_guid, WeenieError::TradeItemBeingTraded);
-            return;
-        }
-    }
-
-    if dispatch::is_attuned_or_contains_attuned::is_attuned_or_contains_attuned(w, source_stack)
-        && source_stack_root_owner == Some(this)
-        && target_stack_root_owner != Some(this)
-    {
-        save_failed(w, this, source_stack.full(), WeenieError::None);
-        return;
-    }
+    };
+    let MergeVerified {
+        source_stack,
+        target_stack,
+        source_stack_root_owner,
+        target_stack_root_owner,
+    } = m;
 
     if (source_stack_root_owner == Some(this) && target_stack_root_owner != Some(this))
         || (source_stack_root_owner != Some(this) && target_stack_root_owner == Some(this))
@@ -4426,6 +4498,12 @@ pub fn handle_action_stackable_merge(
                     return;
                 }
 
+                // Not ACE's: a unique item is checked as a take checks it.
+                if let Err(r) = merge_unique_check(w, this, &m) {
+                    r.send(w, this);
+                    return;
+                }
+
                 start_pickup(w, this);
 
                 let pickup_motion = get_pickup_motion(w, this, move_to_object);
@@ -4441,25 +4519,8 @@ pub fn handle_action_stackable_merge(
                         return;
                     }
 
-                    if do_handle_action_stackable_merge(w, this, source_stack, target_stack, amount) {
-                        // If the client used the R key to merge a partial stack from the landscape, it also tries to add the "ghosted" item of the picked up stack to the inventory as well.
-                        // DIVERGE: after a whole-stack merge ACE sends CreateObject for the destroyed source (its StackSize is still > 0); a destroyed object has left World.objects (V78) and cannot be serialised, so nothing is sent then.
-                        if source_stack_root_owner != Some(this) && w.objects.get(source_stack).and_then(WorldObject::stack_size).is_some_and(|s| s > 0) {
-                            let m = game_message_create_object(w, source_stack, false, false);
-                            send(w, this, m);
-                        }
-
-                        send_encumbrance(w, this);
-
-                        if source_weenie_type == WeenieType::Coin {
-                            shims::update_coin_value(w, this);
-                        }
-
-                        if source_stack_root_owner == Some(this) {
-                            broadcast_sound(w, this, Sound::DropItem);
-                        } else if target_stack_root_owner == Some(this) {
-                            broadcast_sound(w, this, Sound::PickUpItem);
-                        }
+                    if let Err(r) = merge_after_pickup(w, this, m, amount, source_weenie_type, true) {
+                        r.send(w, this);
                     }
                     enqueue_pickup_done(w, this, pickup_motion);
                 });
@@ -4475,8 +4536,291 @@ pub fn handle_action_stackable_merge(
     }
 }
 
-// ACE: Player.DoHandleActionStackableMerge
+/// Not ACE's: a merge from the world into the player's stack takes a unique item only if it fits.
+pub fn merge_unique_check(w: &World, this: ObjectGuid, m: &MergeVerified) -> Result<(), Refusal> {
+    if m.source_stack_root_owner != Some(this)
+        && m.target_stack_root_owner == Some(this)
+        && dispatch::is_unique_or_contains_unique::is_unique_or_contains_unique(w, m.source_stack)
+        && !uniques_fit(w, this, &[m.source_stack])
+    {
+        return Err(Refusal::error(
+            m.source_stack.full(),
+            WeenieError::TooManyUniqueItems,
+        ));
+    }
+    Ok(())
+}
+
+/// A merge between the player and the world after the pickup animation: the quest stamp (not
+/// ACE's, as a take checks it), the merge, and what follows it. `sound` is false for Loot All.
+pub fn merge_after_pickup(
+    w: &mut World,
+    this: ObjectGuid,
+    m: MergeVerified,
+    amount: i32,
+    source_weenie_type: WeenieType,
+    sound: bool,
+) -> Result<(), Refusal> {
+    let MergeVerified {
+        source_stack,
+        target_stack,
+        source_stack_root_owner,
+        target_stack_root_owner,
+    } = m;
+
+    let (quest_solve, _) = quest_check(w, this, source_stack, source_stack_root_owner)?;
+
+    merge_commit(w, this, source_stack, target_stack, amount)?;
+
+    // If the client used the R key to merge a partial stack from the landscape, it also tries to add the "ghosted" item of the picked up stack to the inventory as well.
+    // DIVERGE: after a whole-stack merge ACE sends CreateObject for the destroyed source (its StackSize is still > 0); a destroyed object has left World.objects (V78) and cannot be serialised, so nothing is sent then.
+    if source_stack_root_owner != Some(this)
+        && w.objects
+            .get(source_stack)
+            .and_then(WorldObject::stack_size)
+            .is_some_and(|s| s > 0)
+    {
+        let m = game_message_create_object(w, source_stack, false, false);
+        send(w, this, m);
+    }
+
+    send_encumbrance(w, this);
+
+    if source_weenie_type == WeenieType::Coin {
+        shims::update_coin_value(w, this);
+    }
+
+    if sound {
+        if source_stack_root_owner == Some(this) {
+            broadcast_sound(w, this, Sound::DropItem);
+        } else if target_stack_root_owner == Some(this) {
+            broadcast_sound(w, this, Sound::PickUpItem);
+        }
+    }
+
+    // The stack it joined carries the same stamp, and the source may be gone.
+    if quest_solve {
+        shims::emote_manager_on_quest(w, target_stack, this);
+    }
+    Ok(())
+}
+
+/// The objects a merge's checks found.
+#[derive(Debug, Clone, Copy)]
+pub struct MergeVerified {
+    pub source_stack: ObjectGuid,
+    pub target_stack: ObjectGuid,
+    pub source_stack_root_owner: Option<ObjectGuid>,
+    pub target_stack_root_owner: Option<ObjectGuid>,
+}
+
+/// `HandleActionStackableMerge`'s checks before the walk: what merging `amount` of
+/// `merge_from_guid` into `merge_to_guid` would move, or why not.
 #[allow(clippy::too_many_lines)]
+pub fn merge_verify(
+    w: &World,
+    this: ObjectGuid,
+    merge_from_guid: u32,
+    merge_to_guid: u32,
+    amount: i32,
+) -> Result<MergeVerified, Refusal> {
+    if amount <= 0 {
+        log::warn!("Player 0x{}:{} tried to merge item with invalid amount ({amount}) 0x{merge_from_guid:08X}.", this.full(), name(w, this));
+        return Err(Refusal::transient(
+            merge_from_guid,
+            "Merge amount not valid!",
+        )); // Custom error message
+    }
+
+    let source_found = find_object(
+        w,
+        this,
+        ObjectGuid::new(merge_from_guid),
+        SearchLocations::LocationsICanMove,
+    );
+    let target_found = find_object(
+        w,
+        this,
+        ObjectGuid::new(merge_to_guid),
+        SearchLocations::LocationsICanMove,
+    );
+    let (source_stack_root_owner, target_stack_root_owner) =
+        (source_found.root_owner, target_found.root_owner);
+
+    let Some(source_stack) = source_found.result else {
+        return Err(Refusal::transient(
+            merge_from_guid,
+            "Source stack not found!",
+        )); // Custom error message
+    };
+
+    if !source_stack.is_dynamic() || obj(w, source_stack).stuck() {
+        log::warn!(
+            "Player 0x{:08X}:{} tried to move item 0x{:08X}:{}.",
+            this.full(),
+            name(w, this),
+            source_stack.full(),
+            name(w, source_stack)
+        );
+        return Err(Refusal::error(merge_from_guid, WeenieError::Stuck));
+    }
+
+    if source_stack_root_owner != Some(this)
+        && target_stack_root_owner == Some(this)
+        && !has_enough_burden_to_add_to_inventory(w, this, source_stack)
+    {
+        return Err(Refusal::transient(merge_from_guid, TOO_ENCUMBERED));
+    }
+
+    let Some(target_stack) = target_found.result else {
+        return Err(Refusal::transient(
+            merge_from_guid,
+            "Target stack not found!",
+        )); // Custom error message
+    };
+
+    if !target_stack.is_dynamic() || obj(w, target_stack).stuck() {
+        log::warn!(
+            "Player 0x{:08X}:{} tried to move item 0x{:08X}:{}.",
+            this.full(),
+            name(w, this),
+            target_stack.full(),
+            name(w, target_stack)
+        );
+        return Err(Refusal::error(merge_to_guid, WeenieError::Stuck));
+    }
+
+    if target_stack_root_owner.is_some_and(|r| obj(w, r).is_corpse()) {
+        let message = format!("You cannot put {} in that.", name(w, source_stack));
+        return Err(Refusal::transient(merge_from_guid, message)); // Custom error message
+    }
+
+    let source_is_stackable = obj(w, source_stack).is_stackable();
+    let target_is_stackable = obj(w, target_stack).is_stackable();
+    if !source_is_stackable || !target_is_stackable {
+        let item = if source_is_stackable {
+            log::warn!(
+                "Player 0x{:08X}:{} tried to merge an item 0x{:08X}:{} that is not stackable.",
+                this.full(),
+                name(w, this),
+                target_stack.full(),
+                name(w, target_stack)
+            );
+            merge_to_guid
+        } else {
+            log::warn!(
+                "Player 0x{:08X}:{} tried to merge an item 0x{:08X}:{} that is not stackable.",
+                this.full(),
+                name(w, this),
+                source_stack.full(),
+                name(w, source_stack)
+            );
+            merge_from_guid
+        };
+        return Err(Refusal::transient(item, "You cannot merge those items!")); // Custom error message
+    }
+
+    if obj(w, source_stack).biota.weenie_class_id != obj(w, target_stack).biota.weenie_class_id {
+        log::warn!(
+            "Player 0x{:08X}:{} tried to merge different items 0x{:08X}:{} and 0x{:08X}:{}.",
+            this.full(),
+            name(w, this),
+            source_stack.full(),
+            name(w, source_stack),
+            target_stack.full(),
+            name(w, target_stack)
+        );
+        return Err(Refusal {
+            item: merge_from_guid,
+            failed: WeenieError::YouCannotMergeDifferentStacks,
+            note: Note::Transient("Stacks not compatible!".to_owned()), // Custom error message
+        });
+    }
+
+    let source_size = obj(w, source_stack).stack_size();
+    if source_size.is_none_or(|s| s == 0) {
+        log::warn!(
+            "Player 0x{:08X}:{} tried to merge invalid source item 0x{:08X}:{}.",
+            this.full(),
+            name(w, this),
+            source_stack.full(),
+            name(w, source_stack)
+        );
+        return Err(Refusal::transient(merge_from_guid, "Stack not valid!")); // Custom error message
+    }
+
+    let (target_size, target_max) = (
+        obj(w, target_stack).stack_size(),
+        obj(w, target_stack).max_stack_size(),
+    );
+    // `targetStack.StackSize == targetStack.MaxStackSize` is lifted: equal when both are null.
+    let target_full = match (target_size, target_max) {
+        (Some(s), Some(m)) => s == i32::from(m),
+        (None, None) => true,
+        _ => false,
+    };
+    if target_size.is_none_or(|s| s == 0) || target_full {
+        log::warn!(
+            "Player 0x{:08X}:{} tried to merge invalid target item 0x{:08X}:{}.",
+            this.full(),
+            name(w, this),
+            target_stack.full(),
+            name(w, target_stack)
+        );
+        return Err(Refusal::transient(merge_from_guid, "Target not valid!")); // Custom error message
+    }
+
+    if source_size.is_some_and(|s| s < amount) {
+        log::warn!(
+            "Player 0x{}:{} tried to merge item with invalid amount ({amount}) 0x{:08X}:{}.",
+            this.full(),
+            name(w, this),
+            source_stack.full(),
+            name(w, source_stack)
+        );
+        return Err(Refusal::transient(
+            merge_from_guid,
+            "Merge amount not valid!",
+        )); // Custom error message
+    }
+
+    if target_stack_root_owner == Some(this)
+        && !container::can_merge_to_inventory(w, this, source_stack, target_stack, amount)
+    {
+        return Err(Refusal::new(source_stack.full(), WeenieError::None));
+    }
+
+    if shims::is_trading(w, this) {
+        if is_being_traded(w, this, source_stack) {
+            return Err(Refusal::new(
+                merge_from_guid,
+                WeenieError::TradeItemBeingTraded,
+            ));
+        }
+        if is_being_traded(w, this, target_stack) {
+            return Err(Refusal::new(
+                merge_to_guid,
+                WeenieError::TradeItemBeingTraded,
+            ));
+        }
+    }
+
+    if dispatch::is_attuned_or_contains_attuned::is_attuned_or_contains_attuned(w, source_stack)
+        && source_stack_root_owner == Some(this)
+        && target_stack_root_owner != Some(this)
+    {
+        return Err(Refusal::new(source_stack.full(), WeenieError::None));
+    }
+
+    Ok(MergeVerified {
+        source_stack,
+        target_stack,
+        source_stack_root_owner,
+        target_stack_root_owner,
+    })
+}
+
+// ACE: Player.DoHandleActionStackableMerge
 fn do_handle_action_stackable_merge(
     w: &mut World,
     this: ObjectGuid,
@@ -4484,6 +4828,20 @@ fn do_handle_action_stackable_merge(
     target_stack: ObjectGuid,
     amount: i32,
 ) -> bool {
+    merge_commit(w, this, source_stack, target_stack, amount)
+        .map_err(|r| r.send(w, this))
+        .is_ok()
+}
+
+/// `DoHandleActionStackableMerge` returning its refusal.
+#[allow(clippy::too_many_lines)]
+fn merge_commit(
+    w: &mut World,
+    this: ObjectGuid,
+    source_stack: ObjectGuid,
+    target_stack: ObjectGuid,
+    amount: i32,
+) -> Result<(), Refusal> {
     //Console.WriteLine($"DoHandleActionStackableMerge({sourceStack?.Name}, {targetStack?.Name}, {amount})");
 
     let mut previous_source_stack_check = source_stack;
@@ -4497,13 +4855,10 @@ fn do_handle_action_stackable_merge(
 
     let (Some(source_stack), Some(target_stack)) = (source_found.result, target_found.result)
     else {
-        save_failed(
-            w,
-            this,
+        return Err(Refusal::new(
             previous_source_stack_check.full(),
             WeenieError::None,
-        );
-        return false;
+        ));
     };
 
     // `targetStack.MaxStackSize < targetStack.StackSize + amount`: lifted, false on a null.
@@ -4515,13 +4870,10 @@ fn do_handle_action_stackable_merge(
     };
 
     if target_overflows(w, target_stack) {
-        save_failed(
-            w,
-            this,
+        return Err(Refusal::new(
             previous_source_stack_check.full(),
             WeenieError::None,
-        );
-        return false;
+        ));
     }
 
     let (source_size, target_size, target_max) = {
@@ -4561,13 +4913,10 @@ fn do_handle_action_stackable_merge(
             if let Some(stack_to_destroy) = stack_to_destroy {
                 destroy(w, stack_to_destroy);
             } else {
-                save_failed(
-                    w,
-                    this,
+                return Err(Refusal::new(
                     previous_source_stack_check.full(),
                     WeenieError::None,
-                );
-                return false;
+                ));
             }
         } else {
             // item is on the landblock and not contained
@@ -4582,7 +4931,7 @@ fn do_handle_action_stackable_merge(
             target_stack_found_in_container,
             target_stack_root_owner,
         ) {
-            return false;
+            return Err(Refusal::unsent());
         }
 
         let m = set_stack_size_message(w, target_stack);
@@ -4605,26 +4954,20 @@ fn do_handle_action_stackable_merge(
         let source_stack = match source_found.result {
             Some(s) if !obj(w, s).stack_size().is_some_and(|size| size < amount) => s,
             _ => {
-                save_failed(
-                    w,
-                    this,
+                return Err(Refusal::new(
                     previous_source_stack_check.full(),
                     WeenieError::None,
-                );
-                return false;
+                ));
             }
         };
 
         let target_stack = match target_found.result {
             Some(t) if !target_overflows(w, t) => t,
             _ => {
-                save_failed(
-                    w,
-                    this,
+                return Err(Refusal::new(
                     previous_source_stack_check.full(),
                     WeenieError::None,
-                );
-                return false;
+                ));
             }
         };
 
@@ -4636,13 +4979,10 @@ fn do_handle_action_stackable_merge(
             source_stack_found_in_container,
             source_stack_root_owner,
         ) {
-            save_failed(
-                w,
-                this,
+            return Err(Refusal::new(
                 previous_source_stack_check.full(),
                 WeenieError::None,
-            );
-            return false;
+            ));
         }
 
         let m = set_stack_size_message(w, source_stack);
@@ -4660,7 +5000,7 @@ fn do_handle_action_stackable_merge(
             target_stack_found_in_container,
             target_stack_root_owner,
         ) {
-            return false;
+            return Err(Refusal::unsent());
         }
 
         let m = set_stack_size_message(w, target_stack);
@@ -4708,7 +5048,7 @@ fn do_handle_action_stackable_merge(
         dispatch::save_biota_to_database::save_biota_to_database(w, target_stack, true);
     }
 
-    true
+    Ok(())
 }
 
 // =============================================
@@ -5738,6 +6078,19 @@ pub fn check_uniques(
     objs: &[ObjectGuid],
     giver: Option<ObjectGuid>,
 ) -> bool {
+    if uniques_fit(w, this, objs) {
+        return true;
+    }
+    let msg_target = giver.filter(|&g| obj(w, g).is_player()).unwrap_or(this);
+
+    weenie_error(w, msg_target, WeenieError::TooManyUniqueItems);
+
+    false
+}
+
+/// `CheckUniques` without its error: whether `this` may hold `objs` too.
+#[must_use]
+pub fn uniques_fit(w: &World, this: ObjectGuid, objs: &[ObjectGuid]) -> bool {
     let mut unique_objects = Vec::new();
 
     for &o in objs {
@@ -5752,10 +6105,6 @@ pub fn check_uniques(
         let current = container::get_num_inventory_items_of_wcid(w, this, wcid);
 
         if current.wrapping_add(entry.count) > entry.max {
-            let msg_target = giver.filter(|&g| obj(w, g).is_player()).unwrap_or(this);
-
-            weenie_error(w, msg_target, WeenieError::TooManyUniqueItems);
-
             return false;
         }
     }

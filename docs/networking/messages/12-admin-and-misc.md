@@ -250,7 +250,7 @@ other has not asked for. The bytes both sides test against are
   that knows the message answers with those of them it has (none when the client's version is too
   old or unsaid), and keeps them for the connection. A retail server drops both unread, and the
   client then uses none. Empyrean has `ai_fellows`,
-  `advocate_offers`, `automation_status` and `character_looks`.
+  `advocate_offers`, `automation_status`, `character_looks` and `loot_all`.
 - **`0x0002` AI fellows** (`ai_fellows`; server to client, queue 9): the AI Players in the
   player's company (in their fellowship, or following them), all of them each time and sent when
   that changes: a packed list of the guid (dword), name (string), mode (string: `aggressive`,
@@ -289,6 +289,30 @@ other has not asked for. The bytes both sides test against are
   the character as it would enter the world, describes it and takes it out again in one world
   action, so the look is the one the world would show. Retail's `0xF658` names the characters
   only, and retail's character select showed no model.
+- **`0x000B` loot all** (`loot_all`; client to server, queue 5, in the world): take everything
+  the player may take from the corpse or chest they have open, in one walk and one pickup. A
+  request id, the container's guid and flags (dwords; no flag bits yet), then a packed list of item
+  guids (dwords): those to take, or all when it is empty. A reader ignores bytes after the list.
+  A client that did not agree to `loot_all` is not answered.
+- **`0x000C` loot all result** (`loot_all`; server to client, queue 9): the answer to one loot
+  all, once its items are taken. The request id and the container's guid (dwords), how it ended
+  (dword: 0 done, 1 an item had no room in the packs, 2 an item was too heavy, 3 the container
+  was not open to this player or closed partway, 4 the player was busy, 5 the walk or the pickup
+  was cut short), a packed list of the moves made, each the item, where it went (the player, a side
+  pack, or the player's stack it joined) and how many (dwords), and a packed list of the items
+  left, each the item and the error a single take would have given (dwords; a
+  `WeenieErrorWithString` code for those) and the server's own text for it (string, empty when the
+  client's own text for the error says it). A reader ignores bytes after the second list.
+  Empyrean refuses at once when the player is busy or has not opened the container (opening a
+  corpse checks the right to loot it), then walks to it once and plays one pickup. Each item then
+  goes through the steps a single take (`0x0019`) or stack merge (`0x0054`) runs, so burden,
+  pack slots, unique items, quest stamps, attuned and stuck items count those taken before it: a
+  stack first fills the player's stacks of its kind, and what is left takes a slot in the main
+  pack, then in the side packs, loose items before packs. A refused item doesn't stop the rest;
+  it stops when the container closes, or when the player has neither burden nor a slot left.
+  Each move sends what a single take sends (the container updates, the burden, a pack's
+  contents), then the player returns to stance once and the answer follows. A client without the
+  extension takes items one at a time.
 
 Before Py these were separate opcodes from `0xF7F8` up, which upstream Dereth's own messages were
 nearing. Until the release after Py's, Empyrean still reads an older Pyreal's `0xF7F8` handshake:

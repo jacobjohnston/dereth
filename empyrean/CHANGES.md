@@ -13,6 +13,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 ([`RELEASING.md`](RELEASING.md)).
 
 ## Unreleased
+- `@open` and `@close` open or close the selected door, or one named by its id, even when it is locked, busy or stuck.
 
 ## 0.6.3 (2026-12-24)
 

@@ -47,6 +47,11 @@ pub struct MasterConfiguration {
     #[serde(rename = "PortalStorms")]
     pub portal_storms: PortalStormConfiguration,
 
+    /// Not ACE: the Sudden Season winter (`[sudden_season]`).
+    /// DIVERGE (V604): an extra section; ACE serves the files' own Regions.
+    #[serde(rename = "SuddenSeason")]
+    pub sudden_season: SuddenSeasonConfiguration,
+
     /// Not ACE: the world's data overlay over the base data files (`[dat_overlay]`).
     /// DIVERGE: an extra section; ACE serves whole data files.
     #[serde(rename = "DatOverlay")]
@@ -61,11 +66,6 @@ pub struct MasterConfiguration {
     /// DIVERGE: an extra section; ACE has no network of worlds (V451).
     #[serde(rename = "Federation")]
     pub federation: FederationConfiguration,
-
-    /// Not ACE: the Sudden Season winter (`[sudden_season]`).
-    /// DIVERGE (V604): an extra section; ACE serves the files' own Regions.
-    #[serde(rename = "SuddenSeason")]
-    pub sudden_season: SuddenSeasonConfiguration,
 }
 
 /// `empyrean.toml` -> `[portal_storms]`: moving players out of a crowded landblock. Off by default,

@@ -687,6 +687,23 @@ pub const SECTIONS: &[Section] = &[
         ],
     },
     Section {
+        toml: &["sudden_season"],
+        ace: &["SuddenSeason"],
+        array: false,
+        help: "The Sudden Season winter of December 1999: snow on the land and snowy weather in place of\n\
+               rain, served as winter versions of the world's Region records over its data overlay\n\
+               (`[dat_overlay] path`), which clients are patched with. Read at start-up. A retail client\n\
+               shows it from its next start; switched off, the files' own Regions are served again.",
+        keys: &[Key {
+            unset: "false",
+            ..e(
+                "winter",
+                "Winter",
+                "Serve the winter. Needs a data overlay.",
+            )
+        }],
+    },
+    Section {
         toml: &["era"],
         ace: &["Era"],
         array: false,

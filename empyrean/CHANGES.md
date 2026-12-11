@@ -13,6 +13,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 ([`RELEASING.md`](RELEASING.md)).
 
 ## Unreleased
+- Worlds can serve the Sudden Season winter of December 1999, with snowy land, snow and blizzards in place of rain, and flurries on cloudy days (`[sudden_season] winter`). A retail client shows it from its next start.
 
 ## 0.6.3 (2026-12-24)
 

@@ -12,6 +12,7 @@ mod portal_storm;
 mod served_layer;
 pub(crate) mod server_properties;
 pub(crate) mod spawning;
+mod sudden_season;
 pub(crate) mod terrain;
 pub(crate) mod world_loop;
 pub(crate) mod world_watch;

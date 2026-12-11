@@ -501,6 +501,17 @@ brew_seconds = 60
 imminent_seconds = 60
 
 # ----------------------------------------------------------------------------------------------
+[sudden_season]
+# The Sudden Season winter of December 1999: snow on the land and snowy weather in place of
+# rain, served as winter versions of the world's Region records over its data overlay
+# (`[dat_overlay] path`), which clients are patched with. Read at start-up. A retail client
+# shows it from its next start; switched off, the files' own Regions are served again.
+
+# default: false (Empyrean only)
+# Serve the winter. Needs a data overlay.
+winter = false
+
+# ----------------------------------------------------------------------------------------------
 [era]
 # The era the world plays. Every era speaks the end-of-retail client protocol; the era
 # selects the world's rules (start positions, level cap, what the character list tells

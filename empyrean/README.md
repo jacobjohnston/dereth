@@ -185,6 +185,7 @@ replaces; Empyrean's own are marked `(Empyrean only)`. The main ones:
 | `[federation]` | off | The link to the Dereth Network, for cross-world tells, friends and chat. |
 | `[era]` | `profile = "eor"` | The era and its systems (above). `max_characters_per_account` sets the characters an account may hold. |
 | `[portal_storms]` | off | Moving players out of a crowded landblock, to the middle of a neighboring one. |
+| `[sudden_season]` | off | The December 1999 winter: snow on the land and snowy weather, served as winter Regions over the world's data overlay. |
 
 ACE settings Empyrean doesn't have still load, and each is logged once as not read:
 `[server.threading]`, `server.mods_directory`, `server.world_database_precaching`, the `[mysql.*]`

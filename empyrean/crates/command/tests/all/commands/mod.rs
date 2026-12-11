@@ -12,3 +12,4 @@ mod character_file;
 mod playtest_character;
 mod playtest_extras;
 mod playtest_gear;
+mod door_commands;

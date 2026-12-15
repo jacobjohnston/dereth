@@ -1,4 +1,4 @@
-//! Not ACE (V604): the Sudden Season winter, the December 1999 snow, served as Region records.
+//! Not ACE (V-sudden-season): the Sudden Season winter, the December 1999 snow, served as Region records.
 //!
 //! A world with `[sudden_season] winter` on serves winter versions of its Region records, and the
 //! snowfall its sky hangs, in the layer the host lays over its data overlay

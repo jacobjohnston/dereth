@@ -401,7 +401,7 @@ pub fn served_overlay(
     served: &Path,
 ) -> Result<Option<(PathBuf, Vec<u16>)>, String> {
     let bases = bases()?;
-    // Not ACE (V604): files from before Throne of Destiny get the winter alone.
+    // Not ACE (V-sudden-season): files from before Throne of Destiny get the winter alone.
     let modern = bases
         .iter()
         .all(|(_, f)| f.era() == dereth_dat::ContainerEra::Modern);
@@ -526,7 +526,7 @@ pub fn served_overlay(
         laid.extend(records);
         blocks = brought;
     }
-    // DIVERGE (V604): the Sudden Season winter's Regions and snowfall, when it is on or was served.
+    // DIVERGE (V-sudden-season): the Sudden Season winter's Regions and snowfall, when it is on or was served.
     let winter = crate::managers::sudden_season::configured();
     match crate::managers::sudden_season::records(&bases, overlay, served, winter) {
         Ok(records) => laid.extend(records),

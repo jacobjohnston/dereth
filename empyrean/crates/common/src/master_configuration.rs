@@ -48,7 +48,7 @@ pub struct MasterConfiguration {
     pub portal_storms: PortalStormConfiguration,
 
     /// Not ACE: the Sudden Season winter (`[sudden_season]`).
-    /// DIVERGE (V604): an extra section; ACE serves the files' own Regions.
+    /// DIVERGE (V-sudden-season): an extra section; ACE serves the files' own Regions.
     #[serde(rename = "SuddenSeason")]
     pub sudden_season: SuddenSeasonConfiguration,
 

@@ -4885,6 +4885,7 @@ pub static DIVERGENCES: &[Divergence] = &[
                 `empyrean-testkit::all::movement::position_cadence::server_movement::a_player_sent_where_there_is_no_room_stands_there_and_walks_out_but_not_back`, \
                 `empyrean-testkit::all::movement::position_cadence::server_movement::a_player_pressed_against_a_creature_never_gets_through_it`, \
                 `empyrean-testkit::all::movement::position_cadence::server_movement::a_report_while_walking_a_move_to_is_taken_wherever_it_is`, \
+                `empyrean-testkit::all::movement::position_cadence::server_movement::a_report_into_a_fenced_cell_the_player_may_enter_is_taken_after_another_player_moved`, \
                 `empyrean-testkit::all::movement::player_movement::with_motion_correction_on_a_speed_hack_sends_the_player_back`, \
                 `empyrean-testkit::all::combat::player_combat::a_player_who_walked_into_another_cell_can_shoot`, \
                 `empyrean-testkit::all::movement::server_movement_on_real_content::real::an_honest_client_running_and_turning_through_holtburg_is_never_sent_back`, \

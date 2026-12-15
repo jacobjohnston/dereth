@@ -708,7 +708,7 @@ fn create_world_objects(w: &mut World, id: LandblockId) -> bool {
             }
         }
 
-        // DIVERGE (V601): a basement loads its root's offline copy, for the serialisers' `RootHouse`.
+        // DIVERGE (V-basement-root-house): a basement loads its root's offline copy, for the serialisers' `RootHouse`.
         if lb_mut(w, id).has_dungeon() {
             for house in lb(w, id).houses.clone() {
                 if w.objects

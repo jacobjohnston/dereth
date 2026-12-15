@@ -5404,6 +5404,16 @@ pub static DIVERGENCES: &[Divergence] = &[
                 `empyrean-world::all::physics::hub_doors::real_content::a_facility_hub_door_opened_and_closed_again_stops_a_body_alike_from_both_faces`",
     },
     Divergence {
+        id: "V-basement-root-house",
+        kind: "arch",
+        headline: "A villa's or mansion's basement loads a copy of the house above when that \
+                   house's landblock is not loaded, so the basement's barrier and description \
+                   carry the house's permissions, which ACE's `RootHouse` gets by loading a copy \
+                   each time it is asked.",
+        tests: "`empyrean-testkit::all::housing::housing::a_basement_barrier_answers_with_its_unloaded_villas_permissions`, \
+                `empyrean-testkit::all::housing::housing::a_basement_loads_its_villa_and_a_player_next_door_does_not_ask_its_barrier`",
+    },
+    Divergence {
         id: "V-creature-drain-resistances",
         kind: "retail",
         headline: "A Destroyer Grievver lets a quarter of a health or mana drain through, as \

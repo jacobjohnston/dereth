@@ -650,8 +650,8 @@ impl<W: 'static> ShardHandle<W> {
     pub fn get_wielded_items_of(&self, ids: Vec<u32>, callback: Option<Callback<W, WieldedOf>>) {
         self.read(
             move |db| {
-                ids.into_iter()
-                    .map(|id| (id, db.get_wielded_items_in_parallel(id)))
+                ids.iter()
+                    .map(|&id| (id, db.get_wielded_items_in_parallel(id)))
                     .collect()
             },
             callback,

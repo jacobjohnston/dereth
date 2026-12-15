@@ -1,4 +1,4 @@
-//! Divergence: V597
+//! Divergence: V-map-marks
 //! The world's map marks, read from the server's own content: its creatures' emotes tell a
 //! collector, its encounters make spawn areas, and a dungeon is summed up at its entrance; `/marks`
 //! serves them, and `/places?version=2` still serves the places followed by the marks' lines,

@@ -5697,6 +5697,18 @@ pub static DIVERGENCES: &[Divergence] = &[
         tests: "`empyrean-world::all::persistence::saves_and_logout::two_houses_share_a_boot_spot_without_sharing_storage_or_ownership`",
     },
     Divergence {
+        id: "V-idle-world",
+        kind: "arch",
+        headline: "A local option, on by default (`idle_world_slowdown`): with no one on, the game \
+                   world updates 10 times a second after 2 minutes and once a second after 5, not \
+                   ACE's 60, and a server starting with no one on begins at once a second; anyone \
+                   connecting brings back 60.",
+        tests: "`empyrean-world::all::world::world_loop::an_empty_world_updates_ten_times_a_second_after_two_minutes_and_once_after_five`, \
+                `empyrean-testkit::all::server::idle_world::a_client_connecting_brings_back_sixty_updates_a_second`, \
+                `empyrean-testkit::all::server::idle_world::a_server_starting_with_no_one_on_begins_at_once_a_second`, \
+                `empyrean-world::all::world::world_loop::with_idle_world_slowdown_off_an_empty_world_keeps_sixty_updates_a_second`",
+    },
+    Divergence {
         id: "V-layer-migrations",
         kind: "dereth",
         headline: "A layer can replace items, refund them for pyreals or update known spells. \

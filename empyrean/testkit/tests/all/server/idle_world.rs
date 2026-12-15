@@ -1,4 +1,4 @@
-//! Divergence: V600, the world updates less often while no one is on.
+//! Divergence: V-idle-world, the world updates less often while no one is on.
 //! A client connecting, before it picks a character, brings back 60 updates a second, and a
 //! server starting with no one on begins at once a second.
 //! Fixture: a virtual-time TestServer on synthetic dats.

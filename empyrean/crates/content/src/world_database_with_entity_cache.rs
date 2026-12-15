@@ -56,7 +56,7 @@ struct Caches {
     cached_landblock_instances: Mutex<HashMap<u16, Arc<Vec<LandblockInstance>>>>,
     cached_basement_house_guids: Mutex<HashMap<u16, u32>>,
     cached_points_of_interest: Mutex<HashMap<String, Option<Arc<PointsOfInterest>>>>,
-    /// Not ACE (V598): the towns the world's portals lead to that no point of interest names.
+    /// Not ACE (V-telepoi-towns): the towns the world's portals lead to that no point of interest names.
     portal_points_of_interest: OnceLock<Vec<PointsOfInterest>>,
     cached_quest: Mutex<HashMap<String, Option<Arc<Quest>>>>,
     spell_cache: Mutex<HashMap<u32, Option<Arc<Spell>>>>,
@@ -67,7 +67,7 @@ struct Caches {
     cached_wielded_treasure: Mutex<HashMap<u32, Arc<Vec<TreasureWielded>>>>,
 }
 
-/// Not ACE (V598): the content as the places read it, with the `points_of_interest` rows as its
+/// Not ACE (V-telepoi-towns): the content as the places read it, with the `points_of_interest` rows as its
 /// landmarks rather than the cache they fill.
 struct Rows<'a> {
     db: &'a WorldDatabaseWithEntityCache,
@@ -897,7 +897,7 @@ impl WorldDatabaseWithEntityCache {
         for result in results {
             cache.insert(to_lower(&result.name), Some(Arc::new(result)));
         }
-        // Not ACE's (a fix) (V598): the towns the portals lead to fill names the table lacks.
+        // Not ACE's (a fix) (V-telepoi-towns): the towns the portals lead to fill names the table lacks.
         for result in portals {
             let entry = cache.entry(to_lower(&result.name)).or_insert(None);
             if entry.is_none() {
@@ -947,7 +947,7 @@ impl WorldDatabaseWithEntityCache {
             .all::<PointsOfInterest>(TableId::POINTS_OF_INTEREST)
             .into_iter()
             .find(|r| sql_ci_eq(&to_lower(&r.name), &name_to_lower))
-            // Not ACE's (a fix) (V598): with no row, the town of that name the portals lead to.
+            // Not ACE's (a fix) (V-telepoi-towns): with no row, the town of that name the portals lead to.
             .or_else(|| {
                 self.portal_points_of_interest(Some(name))
                     .into_iter()
@@ -959,7 +959,7 @@ impl WorldDatabaseWithEntityCache {
         result
     }
 
-    /// Not ACE (V598): a point of interest for each town the world's portals lead to that no row
+    /// Not ACE (V-telepoi-towns): a point of interest for each town the world's portals lead to that no row
     /// names (`dereth_world_places::towns`: a drop point outdoors that portals named for it lead
     /// to, with vendors round it), at the portal of the lowest class id whose destination it is;
     /// only `name` when given. A world database whose `points_of_interest` table is empty (the

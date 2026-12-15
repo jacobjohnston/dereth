@@ -114,13 +114,13 @@ pub struct WorldManagerState {
     /// Not ACE (V525): one object's heartbeat, monster tick, generator pass or player tick that
     /// panicked, caught around that object alone.
     pub object_tick_exceptions: u64,
-    /// Not ACE (V600): since when no one has been on, on the monotonic clock.
+    /// Not ACE (V-idle-world): since when no one has been on, on the monotonic clock.
     pub empty_since: Option<f64>,
-    /// Not ACE (V600): when [`update_game_world`] last ran, on the monotonic clock.
+    /// Not ACE (V-idle-world): when [`update_game_world`] last ran, on the monotonic clock.
     pub last_game_world_update: f64,
-    /// Not ACE (V600): the game world's updates a second; 0 before the first.
+    /// Not ACE (V-idle-world): the game world's updates a second; 0 before the first.
     pub game_world_rate: u32,
-    /// Not ACE (V600): when [`release_idle_memory`] last ran, on the monotonic clock.
+    /// Not ACE (V-idle-world): when [`release_idle_memory`] last ran, on the monotonic clock.
     pub last_idle_release: f64,
 }
 
@@ -1020,7 +1020,7 @@ pub fn update_game_world(w: &mut World) -> bool {
         return false;
     }
 
-    // DIVERGE: V600, the world updates less often while no one is on.
+    // DIVERGE: V-idle-world, the world updates less often while no one is on.
     let monotonic = w.now.monotonic.as_secs_f64();
     let rate = game_world_rate(w, monotonic);
     if rate < GAME_WORLD_RATE
@@ -1054,7 +1054,7 @@ pub fn update_game_world(w: &mut World) -> bool {
 /// `UpdateGameWorld`'s rate: 60 a second.
 pub const GAME_WORLD_RATE: u32 = 60;
 
-/// Not ACE (V600): the game world's updates a second after `empty` seconds with no one on: 60,
+/// Not ACE (V-idle-world): the game world's updates a second after `empty` seconds with no one on: 60,
 /// 10 from 2 minutes and 1 from 5.
 #[must_use]
 pub fn idle_game_world_rate(empty: f64) -> u32 {
@@ -1067,7 +1067,7 @@ pub fn idle_game_world_rate(empty: f64) -> u32 {
     }
 }
 
-/// Not ACE (V600): whether anyone is on: a client connected, at character select or further, or
+/// Not ACE (V-idle-world): whether anyone is on: a client connected, at character select or further, or
 /// a player in the world who is not an AI Player.
 #[must_use]
 pub fn anyone_on(w: &World) -> bool {
@@ -1078,7 +1078,7 @@ pub fn anyone_on(w: &World) -> bool {
             .any(|g| !crate::ai_players::is_ai_player(w, *g))
 }
 
-/// Not ACE (V600): the game world's rate now, logged when it changes. `idle_world_slowdown` off,
+/// Not ACE (V-idle-world): the game world's rate now, logged when it changes. `idle_world_slowdown` off,
 /// or anyone on, is the full rate.
 fn game_world_rate(w: &mut World, monotonic: f64) -> u32 {
     let rate =
@@ -1105,7 +1105,7 @@ fn game_world_rate(w: &mut World, monotonic: f64) -> u32 {
     rate
 }
 
-/// Not ACE (V600): what an empty world at once a second gives back, read again when asked: the
+/// Not ACE (V-idle-world): what an empty world at once a second gives back, read again when asked: the
 /// world database's caches, and the cell records, encounters and terrain of landblocks that are
 /// not loaded.
 pub fn release_idle_memory(w: &mut World) {
@@ -1137,7 +1137,7 @@ pub fn release_idle_memory(w: &mut World) {
     }
 }
 
-/// Not ACE (V600): a world starting with no one on counts as empty for 5 minutes already, so it
+/// Not ACE (V-idle-world): a world starting with no one on counts as empty for 5 minutes already, so it
 /// begins at once a second.
 pub fn start_idle(w: &mut World) {
     w.world_manager.empty_since = Some(w.now.monotonic.as_secs_f64() - 300.0);

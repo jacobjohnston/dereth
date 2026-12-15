@@ -232,7 +232,7 @@ without one. A shard first started on 0.4.4 or older stored it off, and upgradin
 `/modifybool player_own_position_heartbeat false` turns it off again. Turning `player_server_movement`
 off gives ACE's behavior: only player killers move on the server, and nobody is moved back.
 
-`idle_world_slowdown` (default **on**, V600): with no one on (no client connected, even at
+`idle_world_slowdown` (default **on**, V-idle-world): with no one on (no client connected, even at
 character select, and no player in the world but AI Players), the game world updates 10 times a
 second after 2 minutes and once a second after 5, instead of ACE's 60. Every landblock, monster,
 generator and timer slows with it. A server starting with no one on begins at once a second. The next client to connect brings back 60 at once. The loop

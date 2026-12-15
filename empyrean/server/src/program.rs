@@ -1364,7 +1364,7 @@ fn run_world_thread(
         federation,
         last_idle_release: 0.0,
     };
-    // Not ACE (V600): no one is on yet, so the world starts at once a second.
+    // Not ACE (V-idle-world): no one is on yet, so the world starts at once a second.
     world_manager::start_idle(&mut world);
     world_manager::world_thread(&mut world, &mut wire, clock, &mut host);
     // Not ACE (V451): the network's records are saved and its link closed.
@@ -1442,7 +1442,7 @@ struct ServerHost {
     commands: Receiver<WorldCommand>,
     /// Not ACE: the Dereth Network's link (`[federation]`), pumped between iterations.
     federation: Option<Box<empyrean_server::federation_link::FederationLink>>,
-    /// Not ACE (V600): the world's last idle release this host has followed with the allocator's.
+    /// Not ACE (V-idle-world): the world's last idle release this host has followed with the allocator's.
     last_idle_release: f64,
 }
 
@@ -1452,7 +1452,7 @@ impl WorldHost for ServerHost {
     }
 
     fn between_iterations(&mut self, w: &mut World) {
-        // Not ACE (V600): after an empty world drops its caches, hand the freed memory back.
+        // Not ACE (V-idle-world): after an empty world drops its caches, hand the freed memory back.
         if w.world_manager.last_idle_release != self.last_idle_release {
             self.last_idle_release = w.world_manager.last_idle_release;
             let mb = crate::free_memory::release() >> 20;

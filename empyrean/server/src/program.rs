@@ -703,6 +703,7 @@ pub fn main(options: &Options) -> ExitCode {
     let status = start_status_endpoint(
         options,
         &config,
+        &paths,
         &commands,
         started,
         portals,
@@ -1514,6 +1515,7 @@ fn published_portals(
 fn start_status_endpoint(
     options: &Options,
     config: &MasterConfiguration,
+    paths: &PathBase,
     commands: &Sender<WorldCommand>,
     started: std::time::Instant,
     portals: Option<empyrean_server::portal_table::PortalTable>,

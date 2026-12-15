@@ -1,4 +1,4 @@
-//! Divergence: V606
+//! Divergence: V-door-commands
 //! `open` and `close` open or close a door whatever its state: locked, busy, already open or
 //! already shut. The door is the one named by its id, else the selected one.
 //! Fixture: synthetic dats and weenies, flat land, a door with no motion table, isolated world

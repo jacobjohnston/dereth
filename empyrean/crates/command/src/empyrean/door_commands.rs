@@ -1,5 +1,5 @@
 //! `open` and `close`: open or close a door whatever its state, for doors that are stuck. Not ACE
-//! (V606).
+//! (V-door-commands).
 //!
 //! The door is the one named by its id, or else the selected object. A locked door opens and stays
 //! locked; a busy one is opened or closed at once; an open door told to open, or a shut one told to

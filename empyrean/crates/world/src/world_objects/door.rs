@@ -223,10 +223,10 @@ pub fn door_act_on_use(
     }
 }
 
-/// Not ACE's (V606): opens or closes the door whatever its state (locked, busy, already open or
+/// Not ACE's (V-door-commands): opens or closes the door whatever its state (locked, busy, already open or
 /// shut), for `@open` and `@close`, then starts its auto-close timer as a use does. A locked door
 /// stays locked.
-// DIVERGE (V606): ACE has no command that opens or closes a door.
+// DIVERGE (V-door-commands): ACE has no command that opens or closes a door.
 pub fn force(w: &mut World, this: ObjectGuid, open_it: bool, by: ObjectGuid) {
     let o = obj_mut(w, this);
     o.wo.world_object.is_busy = false;

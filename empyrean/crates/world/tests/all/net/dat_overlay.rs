@@ -296,9 +296,10 @@ fn a_client_that_keeps_overlays_is_sent_the_manifest_the_records_and_the_deletio
 }
 
 /// The patch state's walk sizes and compresses a database's files on every core: over the retail
-/// dats with an overlay over the portal and cell files, patching on, one thread and four make the
-/// same iterations, the same files under each in the same order, the same file sizes and the same
-/// compressed records, so a start builds the same state however many cores it has.
+/// dats with an overlay over the portal and cell files, patching and precaching on (only the
+/// precaching walk sizes every file at start), one thread and four make the same iterations, the
+/// same files under each in the same order, the same file sizes and the same compressed records,
+/// so a start builds the same state however many cores it has.
 #[test]
 fn the_patch_state_is_the_same_built_on_one_thread_or_many() {
     use empyrean_common::config_manager::ConfigManager;
@@ -307,6 +308,7 @@ fn the_patch_state_is_the_same_built_on_one_thread_or_many() {
     use empyrean_world::managers::ddd_manager::{self, DddManagerState};
     let mut config = MasterConfiguration::default();
     config.dat_overlay.patching = true;
+    config.ddd.precache_compressed_dat_files = true;
     let _config = ConfigManager::override_for_thread(config);
     let scratch = dereth_dat::testing::ScratchDir::new("ddd-threads").expect("scratch");
     let dir = OverlayDir::new(&scratch.path().join("overlay")).expect("an overlay folder");

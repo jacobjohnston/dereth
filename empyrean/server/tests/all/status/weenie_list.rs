@@ -1,4 +1,4 @@
-//! Divergence: V521
+//! Divergence: V-weenie-list
 //! The status endpoint's weenie list: `/weenies` is not served unless `server.publish_weenies` is
 //! on, and when it is, the document lists every weenie in class id order with its kinds, level,
 //! icon and escaped name.

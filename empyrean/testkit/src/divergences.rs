@@ -6010,6 +6010,21 @@ pub static DIVERGENCES: &[Divergence] = &[
         tests: "`empyrean-world::all::magic::launch_spell_fixes::a_world_can_cast_its_streaks_without_a_windup`",
     },
     Divergence {
+        id: "V-sudden-season",
+        kind: "arch",
+        headline: "A local option, off by default (`[sudden_season] winter`): a world with a data \
+                   overlay serves its Regions as the Sudden Season winter of December 1999, with \
+                   snow on the land and snow in place of rain, and switched off serves its own \
+                   Regions again. Neither ACE's nor retail's server.",
+        tests: "`empyrean-world::all::world::sudden_season::the_winter_snows_the_land_and_keeps_water_lava_roads_obsidian_and_ice`, \
+                `empyrean-world::all::world::sudden_season::the_rest_of_a_winter_region_is_its_own`, \
+                `empyrean-world::all::world::sudden_season::rainy_days_snow_without_rain_or_lightning_and_every_third_blows`, \
+                `empyrean-world::all::world::sudden_season::cloudy_days_snow_lightly_for_part_of_the_day`, \
+                `empyrean-world::all::world::sudden_season::the_snowfall_reads_in_each_era_and_its_setup_plays_its_script`, \
+                `empyrean-world::all::world::sudden_season::switching_the_winter_off_serves_the_files_regions_at_a_later_iteration`, \
+                `empyrean-world::all::world::sudden_season::a_world_that_never_served_the_winter_lays_nothing_for_it`",
+    },
+    Divergence {
         id: "V-trade-accept-names-the-items",
         kind: "retail",
         headline: "Accepting a trade counts only for the items the player saw. If the other side \

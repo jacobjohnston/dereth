@@ -362,7 +362,7 @@ pub fn main(options: &Options) -> ExitCode {
     let overlay = config.dat_overlay.path.trim();
     let mut served_layer = None;
     let served = paths.resolve(world_starts::SERVED);
-    // DIVERGE (V604): a world from before Throne of Destiny lays a layer for the winter alone.
+    // DIVERGE (V-sudden-season): a world from before Throne of Destiny lays a layer for the winter alone.
     let winter =
         empyrean_world::managers::sudden_season::wanted(config.sudden_season.winter, &served);
     if config.sudden_season.winter && overlay.is_empty() {

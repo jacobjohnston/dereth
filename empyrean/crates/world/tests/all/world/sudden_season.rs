@@ -1,4 +1,4 @@
-//! Divergence: V604
+//! Divergence: V-sudden-season
 //! The Sudden Season winter: a world with `[sudden_season] winter` on serves its Regions made winter
 //! (the land under Snow's ground and the rock under Ice's, with water, lava, roads, Obsidian Plain
 //! and the icy types kept; Rainy days Snowy, every third a Blizzard, with no rain or lightning and

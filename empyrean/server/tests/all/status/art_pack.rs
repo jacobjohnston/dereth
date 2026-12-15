@@ -1,4 +1,4 @@
-//! Divergence: V602
+//! Divergence: V-served-art-pack
 //! The status endpoint's art pack: `/art-pack` is not served unless `server.art_pack_path` names
 //! one, and when it does, the status document names its size and SHA-256 beside the keys it had,
 //! `/art-pack` answers the file, a rebuilt file is served anew, and a missing one is named `null`.

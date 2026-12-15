@@ -5462,6 +5462,16 @@ pub static DIVERGENCES: &[Divergence] = &[
                 `empyrean-command::all::commands::empyrean_commands::resetproperty_puts_a_changed_property_back_to_its_default_at_once`",
     },
     Divergence {
+        id: "V-served-art-pack",
+        kind: "dereth",
+        headline: "With an art pack named, the status endpoint serves it for clients that draw one \
+                   over their own, and the status document names its size and SHA-256. Retail and \
+                   Dereth clients never ask for it.",
+        tests: "`empyrean-server::all::status::art_pack::no_art_pack_is_served_unless_one_is_named`, \
+                `empyrean-server::all::status::art_pack::a_named_art_pack_is_served_with_its_size_and_hash`, \
+                `empyrean-server::all::status::art_pack::the_art_pack_is_the_status_documents_last_key`",
+    },
+    Divergence {
         id: "V-stamina-and-mana-drain-share",
         kind: "retail",
         headline: "Drain Stamina and Drain Mana Other I to III take 25% of the target's pool, as \

@@ -1,4 +1,4 @@
-//! Divergence: V598
+//! Divergence: V-telepoi-towns
 //! A world database with no `points_of_interest` row for a name finds the town of that name its
 //! portals lead to, at the portal of the lowest class id that leads there.
 //! Fixture: synthetic placed portals and vendors, as the 16PY dump has them with an empty POI

@@ -1,6 +1,6 @@
 //! Not ACE: idle monsters wandering round their spawn, with the `monster_wander` server option.
 //!
-//! DIVERGE: V599. A local option, off by default; ACE's and retail's idle monsters stand at home.
+//! DIVERGE: V-monster-wander. A local option, off by default; ACE's and retail's idle monsters stand at home.
 //! A lone monster now and then walks a few legs out (each swept through the world's collision
 //! first, within `monster_wander_radius` of home and its leash) and back. Monsters that spawned
 //! together (the same generator, or none, with homes within [`GROUP_LINK`] of each other) stay

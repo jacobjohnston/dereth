@@ -85,7 +85,7 @@ pub fn wake_up(w: &mut World, this: ObjectGuid, alert_nearby: bool) {
 
     if alert_nearby {
         alert_friendly(w, this);
-        // DIVERGE: V599, a wandering scout calls its group (the monster_wander option).
+        // DIVERGE: V-monster-wander, a wandering scout calls its group (the monster_wander option).
         crate::world_objects::monster_wander::on_wake_up(w, this);
     }
 }

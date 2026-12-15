@@ -1,4 +1,4 @@
-//! Not ACE (V599): idle monsters wandering round their spawn with the `monster_wander` option.
+//! Not ACE (V-monster-wander): idle monsters wandering round their spawn with the `monster_wander` option.
 //! Fixture: the monster AI harness's synthetic dats and flat land; retail dats and world.pack in
 //! the real-content tier.
 

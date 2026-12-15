@@ -232,7 +232,7 @@ without one. A shard first started on 0.4.4 or older stored it off, and upgradin
 `/modifybool player_own_position_heartbeat false` turns it off again. Turning `player_server_movement`
 off gives ACE's behavior: only player killers move on the server, and nobody is moved back.
 
-`monster_wander` (default **off**, V599): a local feature, neither ACE's nor retail's. In
+`monster_wander` (default **off**, V-monster-wander): a local feature, neither ACE's nor retail's. In
 landblocks where players are, an idle monster now and then walks a few legs out from its spawn at
 walking speed and back, pausing at home between wanders. Each leg is checked first through the
 world's collision, so it stays on walkable dry ground outdoors and in the same rooms indoors.

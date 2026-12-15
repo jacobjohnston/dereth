@@ -1361,7 +1361,7 @@ pub mod default_property_manager {
         ("player_own_position_heartbeat", true, "With player_server_movement on, a moving player is also sent the server's position of itself every half second, as retail's server sent it. A retail client stops its player after 50 m of travel (20 m indoors) without one, so if FALSE, a retail client stops after running 50 m."),
         // Not ACE's (retail, V550): a report the server's body cannot reach sends the player back.
         ("server_motion_correction", true, "With player_server_movement on, the server moves a player's body to each position report through the world's collision, as retail's did, and sends a player whose report it cannot reach back to where it stopped. If FALSE, every report is taken."),
-        // Not ACE's (local, V599): idle monsters stroll round their spawn.
+        // Not ACE's (local, V-monster-wander): idle monsters stroll round their spawn.
         ("monster_wander", false, "Idle monsters now and then walk to a random spot round their spawn and back, in landblocks where players are. A monster in a group stays home while one of the group goes out as its scout, and a scout that finds a player calls the group. Not ACE's or retail's; off by default."),
     ];
 
@@ -1379,7 +1379,7 @@ pub mod default_property_manager {
             5,
             "the number of accounts one address may create automatically in a day; 0 = no limit",
         ),
-        // Not ACE's (local, V599): the monster_wander tunables.
+        // Not ACE's (local, V-monster-wander): the monster_wander tunables.
         (
             "monster_wander_radius",
             35,

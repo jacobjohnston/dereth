@@ -103,7 +103,7 @@ pub fn monster_tick(w: &mut World, this: ObjectGuid, current_unix_time: f64) {
             monster_awareness::faction_mob_check_monsters(w, this);
         }
 
-        // DIVERGE: V599, an idle monster may wander round its spawn (the monster_wander option).
+        // DIVERGE: V-monster-wander, an idle monster may wander round its spawn (the monster_wander option).
         if !monster_awareness::is_awake(w, this) {
             monster_wander::tick(w, this, current_unix_time);
         }
@@ -111,7 +111,7 @@ pub fn monster_tick(w: &mut World, this: ObjectGuid, current_unix_time: f64) {
         return;
     }
 
-    // DIVERGE: V599, a monster awake ends its wander's leg.
+    // DIVERGE: V-monster-wander, a monster awake ends its wander's leg.
     monster_wander::on_awake(w, this);
 
     if monster_combat::is_dead(w.objects.get(this).expect("ACE: this")) {

@@ -1392,7 +1392,7 @@ pub mod default_property_manager {
         ("server_motion_correction", true, "With player_server_movement on, the server moves a player's body to each position report through the world's collision, as retail's did, and sends a player whose report it cannot reach back to where it stopped. If FALSE, every report is taken."),
         // Not ACE's (V-server-quests): a quest only a server's first players may do, once for each character.
         ("first_on_server_per_character", false, "(non-ACE function) If enabled, a quest that only the first players on the server may do can be done once by each character instead. For small servers."),
-        // Not ACE's (local, V599): idle monsters stroll round their spawn.
+        // Not ACE's (local, V-monster-wander): idle monsters stroll round their spawn.
         ("monster_wander", false, "Idle monsters now and then walk to a random spot round their spawn and back, in landblocks where players are. A monster in a group stays home while one of the group goes out as its scout, and a scout that finds a player calls the group. Not ACE's or retail's; off by default."),
     ];
 
@@ -1410,7 +1410,7 @@ pub mod default_property_manager {
             5,
             "the number of accounts one address may create automatically in a day; 0 = no limit",
         ),
-        // Not ACE's (local, V599): the monster_wander tunables.
+        // Not ACE's (local, V-monster-wander): the monster_wander tunables.
         (
             "monster_wander_radius",
             35,

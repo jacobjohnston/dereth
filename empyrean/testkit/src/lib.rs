@@ -495,6 +495,29 @@ impl TestServer {
         std::mem::take(&mut self.clients[id.0].inbox)
     }
 
+    /// The server's address on one of its two ports.
+    #[must_use]
+    pub fn server_addr(&self, kind: PortKind) -> SocketAddr {
+        self.wire.mem.server_addr(kind)
+    }
+
+    /// Hands the server a datagram from `from`, an address no [`TestClient`] holds (a client in
+    /// another process); it is delivered in the next iteration.
+    pub fn send_datagram(&mut self, from: SocketAddr, to: PortKind, bytes: Vec<u8>) {
+        let to = self.wire.mem.server_addr(to);
+        self.wire.mem.client_send(from, to, bytes);
+    }
+
+    /// Takes every datagram the server sent to `to` so far: the server port it left by, and its
+    /// bytes.
+    pub fn take_datagrams(&mut self, to: SocketAddr) -> Vec<(SocketAddr, Vec<u8>)> {
+        let mut out = Vec::new();
+        while let Some(d) = self.wire.mem.client_recv(to) {
+            out.push((d.from, d.bytes));
+        }
+        out
+    }
+
     /// How many clients have been added.
     #[must_use]
     pub fn client_count(&self) -> usize {

@@ -20,6 +20,37 @@ use serde_json::json;
 const VITALS_EVERY: f64 = 1.0;
 const CENSUS_EVERY: f64 = 10.0;
 
+/// A what-if: every pressure plate in the character's landblock waits to reset for ever, so none
+/// fires (a plate that has not reset does nothing but say its failure line, which these have
+/// none of). This changes the world, which nothing else in the sim server does; a run that asks
+/// for it says so in its results, and the tap tells a plate stepped on as disarmed.
+pub fn disarm_plates(w: &mut World, player: u32) {
+    let Some(lb) = w
+        .objects
+        .get(ObjectGuid::new(player))
+        .and_then(|o| o.current_landblock)
+    else {
+        return;
+    };
+    let Some(objects) =
+        w.landblock_manager.landblocks.get(lb).map(
+            empyrean_world::entity::landblock::Landblock::get_all_world_objects_for_diagnostics,
+        )
+    else {
+        return;
+    };
+    let never = w.now.unix_time + 1.0e9;
+    for g in objects {
+        if let Some(o) = w.objects.get_mut(g) {
+            if matches!(o.kind, KindData::PressurePlate(_))
+                && o.reset_timestamp().is_none_or(|t| t < never)
+            {
+                o.set_reset_timestamp(Some(never));
+            }
+        }
+    }
+}
+
 /// The tap on one character.
 #[derive(Debug)]
 pub struct Tap {
@@ -52,6 +83,12 @@ impl Tap {
             dead_seen: BTreeSet::new(),
             carried: None,
         }
+    }
+
+    /// The character's object id.
+    #[must_use]
+    pub fn player(&self) -> u32 {
+        self.player.full()
     }
 
     fn name(w: &World, g: ObjectGuid) -> String {
@@ -181,9 +218,12 @@ impl Tap {
             if now != *last {
                 *last = now;
                 let at = o.get_position(PositionType::Location);
+                let disarmed = o
+                    .reset_timestamp()
+                    .is_some_and(|r| r > w.now.unix_time + 1.0e8);
                 out.push(
                     json!({
-                        "t": t, "kind": "trap", "plate": plate,
+                        "t": t, "kind": if disarmed { "trap_disarmed" } else { "trap" }, "plate": plate,
                         "class": o.weenie_class_id(), "name": Self::name(w, g),
                         "cell": at.as_ref().map(empyrean_entity::Position::cell),
                         "x": at.as_ref().map(|p| p.position_x),

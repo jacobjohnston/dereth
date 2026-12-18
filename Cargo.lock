@@ -3279,6 +3279,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "empyrean-sim"
+version = "0.6.0"
+dependencies = [
+ "empyrean-command",
+ "empyrean-common",
+ "empyrean-content",
+ "empyrean-dat",
+ "empyrean-entity",
+ "empyrean-net",
+ "empyrean-store",
+ "empyrean-testkit",
+ "empyrean-world",
+ "log",
+ "serde_json",
+]
+
+[[package]]
 name = "empyrean-store"
 version = "0.6.3"
 dependencies = [

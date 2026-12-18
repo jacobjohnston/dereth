@@ -1,12 +1,13 @@
 //! What the server knows that a client may not: the character's vitals and place each second;
 //! every blow it takes (its damage history: who, what kind, how much, its health after); its
 //! deaths; the creatures it kills (those it damaged that die); what enters its packs; every trap
-//! (pressure plate) that fires in its landblock; and a count of the creatures alive there. Each is
+//! (pressure plate) that fires in its landblock, with where the character stood over the seconds
+//! before; and a count of the creatures alive there. Each is
 //! one JSON object with the virtual time `t` and a `kind`.
 //!
 //! Read from the world after each tick; nothing here changes it.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use empyrean_entity::enums::{PositionType, PropertyInt, PropertyString};
 use empyrean_entity::ObjectGuid;
@@ -19,6 +20,8 @@ use serde_json::json;
 /// How often the vitals and the census are written, in virtual seconds.
 const VITALS_EVERY: f64 = 1.0;
 const CENSUS_EVERY: f64 = 10.0;
+/// How far back a trap's firing tells where the character stood, in virtual seconds.
+const TRAIL_SECS: f64 = 3.0;
 
 /// A what-if: every pressure plate in the character's landblock waits to reset for ever, so none
 /// fires (a plate that has not reset does nothing but say its failure line, which these have
@@ -67,6 +70,8 @@ pub struct Tap {
     dead_seen: BTreeSet<u32>,
     /// What it carried when last looked at, each item's stack; `None` before the first look.
     carried: Option<BTreeMap<u32, i32>>,
+    /// Where the character stood after each tick of the last [`TRAIL_SECS`]: time, x, y, z.
+    trail: VecDeque<[f64; 4]>,
 }
 
 impl Tap {
@@ -82,6 +87,7 @@ impl Tap {
             last_blow: i64::MIN,
             dead_seen: BTreeSet::new(),
             carried: None,
+            trail: VecDeque::new(),
         }
     }
 
@@ -104,6 +110,17 @@ impl Tap {
             return;
         };
         let here = me.get_position(PositionType::Location);
+        if let Some(p) = &here {
+            self.trail.push_back([
+                t,
+                f64::from(p.position_x),
+                f64::from(p.position_y),
+                f64::from(p.position_z),
+            ]);
+            while self.trail.front().is_some_and(|f| t - f[0] > TRAIL_SECS) {
+                self.trail.pop_front();
+            }
+        }
         let deaths = me.biota.get_property(PropertyInt::NumDeaths).unwrap_or(0);
         match self.deaths {
             Some(before) if deaths > before => out.push(
@@ -228,6 +245,8 @@ impl Tap {
                         "cell": at.as_ref().map(empyrean_entity::Position::cell),
                         "x": at.as_ref().map(|p| p.position_x),
                         "y": at.as_ref().map(|p| p.position_y),
+                        "z": at.as_ref().map(|p| p.position_z),
+                        "trail": self.trail.iter().collect::<Vec<_>>(),
                     })
                     .to_string(),
                 );

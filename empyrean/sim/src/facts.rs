@@ -23,6 +23,10 @@ const CENSUS_EVERY: f64 = 10.0;
 /// How far back a trap's firing tells where the character stood, in virtual seconds.
 const TRAIL_SECS: f64 = 3.0;
 
+fn xyz(p: &empyrean_entity::Position) -> [f32; 3] {
+    [p.position_x, p.position_y, p.position_z]
+}
+
 /// A what-if: every pressure plate in the character's landblock waits to reset for ever, so none
 /// fires (a plate that has not reset does nothing but say its failure line, which these have
 /// none of). This changes the world, which nothing else in the sim server does; a run that asks
@@ -72,6 +76,20 @@ pub struct Tap {
     carried: Option<BTreeMap<u32, i32>>,
     /// Where the character stood after each tick of the last [`TRAIL_SECS`]: time, x, y, z.
     trail: VecDeque<[f64; 4]>,
+    /// The character's spell projectiles in flight, when followed (`debug-spells`).
+    spells: Option<BTreeMap<u32, Flight>>,
+}
+
+/// A spell projectile followed from its launch: its target, where it started, where it is and
+/// how high it rose, and whether its end was told.
+#[derive(Debug)]
+struct Flight {
+    target: Option<ObjectGuid>,
+    from: [f32; 3],
+    at: [f32; 3],
+    top: f32,
+    cell: u32,
+    told: bool,
 }
 
 impl Tap {
@@ -88,7 +106,14 @@ impl Tap {
             dead_seen: BTreeSet::new(),
             carried: None,
             trail: VecDeque::new(),
+            spells: None,
         }
+    }
+
+    /// Tells where each of the character's spell projectiles stopped, and how far from its
+    /// target (`spell_end` facts).
+    pub fn follow_spells(&mut self) {
+        self.spells = Some(BTreeMap::new());
     }
 
     /// The character's object id.
@@ -252,6 +277,7 @@ impl Tap {
                 );
             }
         }
+        self.spell_ends(w, t, &objects, out);
         for g in &objects {
             let Some(o) = w.objects.get(*g) else { continue };
             if !o.is_creature() || o.is_player() {
@@ -291,5 +317,71 @@ impl Tap {
                 .to_string(),
             );
         }
+    }
+}
+
+impl Tap {
+    /// The character's spell projectiles that stopped this tick: still where they were, or gone.
+    fn spell_ends(&mut self, w: &World, t: f64, objects: &[ObjectGuid], out: &mut Vec<String>) {
+        let Some(spells) = &mut self.spells else {
+            return;
+        };
+        let mut seen = BTreeSet::new();
+        for g in objects {
+            let Some(o) = w.objects.get(*g) else { continue };
+            let links = o.projectile.unwrap_or_default();
+            if !matches!(o.kind, KindData::SpellProjectile(_)) || links.source != Some(self.player)
+            {
+                continue;
+            }
+            let Some(p) = o.get_position(PositionType::Location) else {
+                continue;
+            };
+            seen.insert(g.full());
+            let f = spells.entry(g.full()).or_insert_with(|| Flight {
+                target: links.target,
+                from: xyz(&p),
+                at: xyz(&p),
+                top: p.position_z,
+                cell: p.cell(),
+                told: false,
+            });
+            if f.told {
+                continue;
+            }
+            f.at = xyz(&p);
+            f.top = f.top.max(p.position_z);
+            f.cell = p.cell();
+            let moving = o.phys.is_some_and(|h| {
+                let v = empyrean_world::physics::phys_ext::velocity(w, h);
+                v.x != 0.0 || v.y != 0.0 || v.z != 0.0
+            });
+            if !moving && f.at != f.from {
+                f.told = true;
+                out.push(Self::spell_end(w, t, f, &Self::name(w, *g)));
+            }
+        }
+        spells.retain(|g, f| {
+            let here = seen.contains(g);
+            if !here && !f.told {
+                out.push(Self::spell_end(w, t, f, ""));
+            }
+            here
+        });
+    }
+
+    fn spell_end(w: &World, t: f64, f: &Flight, name: &str) -> String {
+        let target = f
+            .target
+            .and_then(|g| w.objects.get(g))
+            .and_then(|o| o.get_position(PositionType::Location));
+        json!({
+            "t": t, "kind": "spell_end", "name": name,
+            "target": f.target.map(|g| Self::name(w, g)),
+            "cell": f.cell, "from": f.from, "at": f.at, "top": f.top,
+            "target_cell": target.as_ref().map(empyrean_entity::Position::cell),
+            "target_at": target.as_ref().map(xyz),
+        })
+        .to_string()
     }
 }

@@ -4,20 +4,25 @@
 //! The body is made as character creation makes one, of the backup's heritage, gender and innate
 //! split. Its attributes, vitals, skills, properties and spell book are then the backup's. Each
 //! item is made from its class and given the properties its assessment showed, worn where it was
-//! worn or carried where it was carried. Object references to the other world (allegiance,
-//! fellowship, house) and its places are left out, and so is a class this world lacks.
+//! worn or carried where it was carried, a class this world lacks standing in as a retail class of
+//! its kind. The buffs it cast on itself are its own again with the time they had left; those its
+//! items give come from its items. Object references to the other world (allegiance, fellowship,
+//! house) and its places are left out.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use empyrean_command::empyrean::playtest_character::create;
 use empyrean_common::dotnet::DotNetDict;
+use empyrean_entity::enums::{EnchantmentTypeFlags, EquipmentSet, SpellCategory};
 use empyrean_entity::enums::{
     PositionType, PropertyAttribute, PropertyAttribute2nd, PropertyBool, PropertyDataId,
     PropertyFloat, PropertyInstanceId, PropertyInt, PropertyInt64, PropertyString, Skill,
     SkillAdvancementClass,
 };
-use empyrean_entity::models::{PropertiesAttribute, PropertiesAttribute2nd, PropertiesSkill};
+use empyrean_entity::models::{
+    PropertiesAttribute, PropertiesAttribute2nd, PropertiesEnchantmentRegistry, PropertiesSkill,
+};
 use empyrean_entity::{Biota, Position};
 use empyrean_world::factories::world_object_factory;
 use empyrean_world::managers::{guid_manager, player_manager};
@@ -136,6 +141,55 @@ fn innate(attributes: &[Value]) -> [u32; 6] {
             .map_or(10, |a| u32_of(a, "init_level"))
     };
     [of(1), of(2), of(4), of(3), of(5), of(6)]
+}
+
+/// The buffs the character cast on itself, with the time each had left: `MetaSpellType`
+/// Enchantment entries as the server keeps them, cast by the new character.
+fn own_buffs(ch: &Value, old_id: i64, new_id: u32) -> Vec<PropertiesEnchantmentRegistry> {
+    let mut out = Vec::new();
+    for e in ch
+        .get("enchantments")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let duration = e.get("duration").and_then(Value::as_f64).unwrap_or(-1.0);
+        if num(e, "caster") != Some(old_id) || duration <= 0.0 {
+            continue;
+        }
+        let left = e
+            .get("seconds_remaining")
+            .and_then(Value::as_f64)
+            .unwrap_or(duration);
+        let f32_of = |k: &str| {
+            #[allow(clippy::cast_possible_truncation)]
+            let v = e.get(k).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+            v
+        };
+        let set = i32::try_from(num(e, "spell_set_id").unwrap_or(0)).unwrap_or(0);
+        out.push(PropertiesEnchantmentRegistry {
+            enchantment_category: 1,
+            spell_id: i32::try_from(num(e, "spell_id").unwrap_or(0)).unwrap_or(0),
+            layer_id: u16::try_from(num(e, "layer").unwrap_or(1)).unwrap_or(1),
+            has_spell_set_id: set != 0,
+            spell_category: SpellCategory(u32_of(e, "category")),
+            power_level: u32_of(e, "power_level"),
+            // The server counts a buff's time from a start that is negative once it has run.
+            start_time: left - duration,
+            duration,
+            caster_object_id: new_id,
+            degrade_modifier: f32_of("degrade_modifier"),
+            degrade_limit: f32_of("degrade_limit"),
+            last_time_degraded: 0.0,
+            stat_mod_type: EnchantmentTypeFlags(
+                i32::try_from(num(e, "stat_mod_type").unwrap_or(0)).unwrap_or(0),
+            ),
+            stat_mod_key: u32_of(e, "stat_mod_key"),
+            stat_mod_value: f32_of("stat_mod_value"),
+            spell_set_id: EquipmentSet(set),
+        });
+    }
+    out
 }
 
 /// Make the backup at `path` a character of `account`, standing at `place`.
@@ -271,6 +325,7 @@ pub fn import(
         book.insert(id, p);
     }
     player.properties_spell_book = Some(book);
+    player.properties_enchantment_registry = Some(own_buffs(ch, old_id, guid.full()));
     player.set_position(PositionType::Location, place);
     player.set_position(PositionType::Instantiation, place);
 

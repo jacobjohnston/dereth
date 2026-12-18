@@ -11,7 +11,7 @@
 //! ```text
 //! empyrean-sim --dats <dir> --pack <world.pack> --character <backup.json>
 //!              --at "<cell> <x> <y> <z> [<qw> <qx> <qy> <qz>]" [--seed <n>] [--log <file>]
-//!              [--world-name <name>] [--console "<line>"]... [--what-if no-traps]
+//!              [--world-name <name>] [--console "<line>"]... [--what-if no-traps|debug-spells]
 //! ```
 //!
 //! Nothing here opens a port or reads or writes any file but those named.
@@ -55,7 +55,8 @@ struct Args {
     log: Option<PathBuf>,
     console: Vec<String>,
     world_name: String,
-    /// What-ifs that change the world: `no-traps` (no pressure plate fires).
+    /// What-ifs: `no-traps` (no pressure plate fires) and `debug-spells` (the facts tell where
+    /// each of the character's spell projectiles stopped).
     what_if: Vec<String>,
 }
 
@@ -78,7 +79,7 @@ fn args() -> Result<Args, String> {
             "--console" => a.console.push(value()?),
             "--world-name" => a.world_name = value()?,
             "--what-if" => match value()?.as_str() {
-                w @ "no-traps" => a.what_if.push(w.to_owned()),
+                w @ ("no-traps" | "debug-spells") => a.what_if.push(w.to_owned()),
                 other => return Err(format!("no what-if is called {other}")),
             },
             other => return Err(format!("unknown argument {other}")),
@@ -214,6 +215,9 @@ fn run(a: &Args, out: &mut impl Write) -> Result<(), String> {
     let (mut ts, mut tap, hello) = start(a)?;
     let player = tap.player();
     let no_traps = a.what_if.iter().any(|w| w == "no-traps");
+    if a.what_if.iter().any(|w| w == "debug-spells") {
+        tap.follow_spells();
+    }
     pipe::write_hello(out, &hello).map_err(|e| e.to_string())?;
     let mut input = BufReader::new(io::stdin().lock());
     let s2c = ts.server_addr(PortKind::S2C);

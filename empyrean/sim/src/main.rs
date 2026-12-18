@@ -11,7 +11,7 @@
 //! ```text
 //! empyrean-sim --dats <dir> --pack <world.pack> --character <backup.json>
 //!              --at "<cell> <x> <y> <z> [<qw> <qx> <qy> <qz>]" [--seed <n>] [--log <file>]
-//!              [--console "<line>"]...
+//!              [--world-name <name>] [--console "<line>"]...
 //! ```
 //!
 //! Nothing here opens a port or reads or writes any file but those named.
@@ -28,6 +28,7 @@ use std::sync::{Arc, Mutex};
 
 use empyrean_command::command_manager::{self, WorldCommand};
 use empyrean_common::era::EraExt;
+use empyrean_common::master_configuration::MasterConfiguration;
 use empyrean_common::thread_safe_random::ThreadSafeRandom;
 use empyrean_content::PackContent;
 use empyrean_dat::{DatManager, RealDats};
@@ -53,11 +54,13 @@ struct Args {
     seed: u64,
     log: Option<PathBuf>,
     console: Vec<String>,
+    world_name: String,
 }
 
 fn args() -> Result<Args, String> {
     let mut a = Args {
         seed: TestServer::SEED,
+        world_name: "Sim".to_owned(),
         ..Args::default()
     };
     let mut it = std::env::args().skip(1);
@@ -71,6 +74,7 @@ fn args() -> Result<Args, String> {
             "--seed" => a.seed = value()?.parse().map_err(|_| "--seed is not a number")?,
             "--log" => a.log = Some(value()?.into()),
             "--console" => a.console.push(value()?),
+            "--world-name" => a.world_name = value()?,
             other => return Err(format!("unknown argument {other}")),
         }
     }
@@ -124,13 +128,40 @@ impl log::Log for FileLog {
     }
 }
 
+/// What the console said since the last call, to the log: it is captured for the whole run,
+/// since standard output is the pipe.
+fn console_said() {
+    for said in command_manager::take_console_output() {
+        log::info!("console said: {said}");
+    }
+    command_manager::start_console_capture();
+}
+
+/// Run `lines` at the server's console, in order.
+fn console(ts: &mut TestServer, lines: &[String]) {
+    let queued: std::cell::RefCell<Vec<WorldCommand>> = std::cell::RefCell::default();
+    for line in lines {
+        log::info!("console: {line}");
+        command_manager::submit_console_line(line, &|c| {
+            queued.borrow_mut().push(c);
+            true
+        });
+    }
+    for c in queued.into_inner() {
+        c(&mut ts.world);
+    }
+    console_said();
+}
+
 /// The world, the character made and the facts' tap.
 fn start(a: &Args) -> Result<(TestServer, facts::Tap, String), String> {
     let source = RealDats::open(&a.dats).map_err(|e| format!("{}: {e}", a.dats.display()))?;
     let dats = DatManager::initialize(Arc::new(source)).map_err(|e| e.to_string())?;
     let pack = PackContent::open(&a.pack).map_err(|e| format!("{}: {e}", a.pack.display()))?;
     let at = place(&a.at)?;
-    let mut ts = TestServer::with_setup(dats, |w| {
+    let mut config = MasterConfiguration::default();
+    config.server.world_name.clone_from(&a.world_name);
+    let mut ts = TestServer::with_config(dats, config, |w| {
         w.content = Arc::new(pack);
         // The world plays its pack's era, as the server does.
         w.era = w.content.era().rules();
@@ -144,16 +175,8 @@ fn start(a: &Args) -> Result<(TestServer, facts::Tap, String), String> {
     });
     ThreadSafeRandom::seed(a.seed);
     command_manager::initialize(None);
-    let queued: std::cell::RefCell<Vec<WorldCommand>> = std::cell::RefCell::default();
-    for line in &a.console {
-        command_manager::submit_console_line(line, &|c| {
-            queued.borrow_mut().push(c);
-            true
-        });
-    }
-    for c in queued.into_inner() {
-        c(&mut ts.world);
-    }
+    command_manager::start_console_capture();
+    console(&mut ts, &a.console);
     let made = import::import(&mut ts.world, ACCOUNT, &a.character, &at)?;
     log::info!(
         "made {} (level {}), {} items, {} stood in for, {} left out",
@@ -193,7 +216,12 @@ fn run(a: &Args, out: &mut impl Write) -> Result<(), String> {
                 pipe::write_bye(out).map_err(|e| e.to_string())?;
                 return Ok(());
             }
-            Some(pipe::Request::Step { ticks, datagrams }) => {
+            Some(pipe::Request::Step {
+                ticks,
+                datagrams,
+                console: lines,
+            }) => {
+                console(&mut ts, &lines);
                 for (port, bytes) in datagrams {
                     let kind = if port == 1 {
                         PortKind::S2C
@@ -207,6 +235,7 @@ fn run(a: &Args, out: &mut impl Write) -> Result<(), String> {
                     ts.step();
                     tap.after_tick(&ts.world, ts.seconds(), &mut facts);
                 }
+                console_said();
                 let back: Vec<(pipe::Port, Vec<u8>)> = ts
                     .take_datagrams(CLIENT)
                     .into_iter()

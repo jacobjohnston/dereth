@@ -1,8 +1,9 @@
 //! The pipe between the simulation server and the client that steps it. Little-endian frames:
 //!
-//! - From the client, `S`: the server ticks to run (`u32`) and the client's datagrams since the
+//! - From the client, `S`: the server ticks to run (`u32`), the client's datagrams since the
 //!   last step (`u32` count, each a port byte, 0 for the server's port and 1 for the port after
-//!   it, then `u32` length and bytes). `Q` ends the run.
+//!   it, then `u32` length and bytes), and console lines to run first (`u32` count, each `u32`
+//!   length and text). `Q` ends the run.
 //! - From the server, `H` once at the start: `u32` length and a JSON object naming the account,
 //!   password, character and address to log in with. After each step `R`: the server's virtual
 //!   seconds (`f64`), its datagrams to the client (as the client's, the port byte naming the port
@@ -20,6 +21,7 @@ pub enum Request {
     Step {
         ticks: u32,
         datagrams: Vec<(Port, Vec<u8>)>,
+        console: Vec<String>,
     },
     Quit,
 }
@@ -62,7 +64,16 @@ pub fn read_request(r: &mut impl Read) -> io::Result<Option<Request>> {
                 let port = read_u8(r)?;
                 datagrams.push((port, read_bytes(r)?));
             }
-            Ok(Some(Request::Step { ticks, datagrams }))
+            let n = read_u32(r)?;
+            let mut console = Vec::with_capacity(n as usize);
+            for _ in 0..n {
+                console.push(String::from_utf8_lossy(&read_bytes(r)?).into_owned());
+            }
+            Ok(Some(Request::Step {
+                ticks,
+                datagrams,
+                console,
+            }))
         }
         b'Q' => Ok(Some(Request::Quit)),
         other => Err(io::Error::new(

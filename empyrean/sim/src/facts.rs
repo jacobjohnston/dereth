@@ -1,15 +1,18 @@
-//! What the server knows that a client may not: the character's vitals and place each second,
-//! its deaths, every trap (pressure plate) that fires in its landblock, and a count of the
-//! creatures alive there. Each is one JSON object with the virtual time `t` and a `kind`.
+//! What the server knows that a client may not: the character's vitals and place each second;
+//! every blow it takes (its damage history: who, what kind, how much, its health after); its
+//! deaths; the creatures it kills (those it damaged that die); what enters its packs; every trap
+//! (pressure plate) that fires in its landblock; and a count of the creatures alive there. Each is
+//! one JSON object with the virtual time `t` and a `kind`.
 //!
 //! Read from the world after each tick; nothing here changes it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use empyrean_entity::enums::{PositionType, PropertyInt, PropertyString};
 use empyrean_entity::ObjectGuid;
+use empyrean_world::entity::damage_history;
 use empyrean_world::world_objects::kinds::KindData;
-use empyrean_world::world_objects::monster_combat;
+use empyrean_world::world_objects::{monster_combat, player_inventory};
 use empyrean_world::World;
 use serde_json::json;
 
@@ -27,6 +30,12 @@ pub struct Tap {
     /// The landblock whose plates are watched, and each plate's last firing (ticks).
     landblock: Option<u32>,
     plates: BTreeMap<u32, i64>,
+    /// The newest blow already told (its time, in ticks), and the creatures whose deaths have
+    /// been looked at.
+    last_blow: i64,
+    dead_seen: BTreeSet<u32>,
+    /// What it carried when last looked at, each item's stack; `None` before the first look.
+    carried: Option<BTreeMap<u32, i32>>,
 }
 
 impl Tap {
@@ -39,6 +48,9 @@ impl Tap {
             deaths: None,
             landblock: None,
             plates: BTreeMap::new(),
+            last_blow: i64::MIN,
+            dead_seen: BTreeSet::new(),
+            carried: None,
         }
     }
 
@@ -67,8 +79,59 @@ impl Tap {
             _ => {}
         }
         self.deaths = Some(deaths);
+        if me.is_creature() {
+            for e in &damage_history::of(w, self.player).log {
+                let at = e.time.ticks();
+                if at <= self.last_blow {
+                    continue;
+                }
+                self.last_blow = at;
+                out.push(
+                    json!({
+                        "t": t, "kind": "blow", "by": Self::name(w, e.attacker),
+                        "by_id": e.attacker.full(), "damage_type": e.damage_type.0,
+                        "amount": e.amount, "health": e.current_health, "max": e.max_health,
+                    })
+                    .to_string(),
+                );
+            }
+        }
         if t >= self.next_vitals {
             self.next_vitals = t + VITALS_EVERY;
+            let now: BTreeMap<u32, i32> = player_inventory::get_all_possessions(w, self.player)
+                .into_iter()
+                .map(|g| {
+                    let stack = w
+                        .objects
+                        .get(g)
+                        .and_then(|o| o.biota.get_property(PropertyInt::StackSize))
+                        .unwrap_or(1);
+                    (g.full(), stack)
+                })
+                .collect();
+            if let Some(before) = &self.carried {
+                for (g, stack) in &now {
+                    // A new item, or more on a stack it had (a coin or a pea joining its own).
+                    let more = stack - before.get(g).copied().unwrap_or(0);
+                    if more <= 0 {
+                        continue;
+                    }
+                    let o = w.objects.get(ObjectGuid::new(*g));
+                    let value = o.and_then(|o| o.biota.get_property(PropertyInt::Value));
+                    let each = value.map(|v| v / (*stack).max(1));
+                    out.push(
+                        json!({
+                            "t": t, "kind": "got", "item": g,
+                            "name": Self::name(w, ObjectGuid::new(*g)),
+                            "class": o.map(empyrean_world::world_objects::world_object::WorldObject::weenie_class_id),
+                            "count": more,
+                            "value": each.map(|e| e * more),
+                        })
+                        .to_string(),
+                    );
+                }
+            }
+            self.carried = Some(now);
             let v =
                 |vital: empyrean_world::world_objects::entity::creature_vital::CreatureVital| {
                     vital.current(me)
@@ -128,6 +191,28 @@ impl Tap {
                     })
                     .to_string(),
                 );
+            }
+        }
+        for g in &objects {
+            let Some(o) = w.objects.get(*g) else { continue };
+            if !o.is_creature() || o.is_player() {
+                continue;
+            }
+            if monster_combat::is_dead(o) {
+                if !self.dead_seen.insert(g.full()) {
+                    continue;
+                }
+                let history = damage_history::of(w, *g);
+                if history.has_damager(self.player, true) {
+                    out.push(
+                        json!({
+                            "t": t, "kind": "kill", "name": Self::name(w, *g),
+                            "class": o.weenie_class_id(),
+                            "last_blow": history.last_damager().is_some_and(|d| d.guid == self.player),
+                        })
+                        .to_string(),
+                    );
+                }
             }
         }
         if t >= self.next_census {

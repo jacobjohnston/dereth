@@ -1,9 +1,9 @@
 //! What the server knows that a client may not: the character's vitals and place each second;
 //! every blow it takes (its damage history: who, what kind, how much, its health after); its
 //! deaths; the creatures it kills (those it damaged that die); what enters its packs; every trap
-//! (pressure plate) that fires in its landblock, with where the character stood over the seconds
-//! before; and a count of the creatures alive there. Each is
-//! one JSON object with the virtual time `t` and a `kind`.
+//! (pressure plate) that fires in its landblock, with where the character stood (its location and
+//! its body) over the seconds before; and a count of the creatures alive there. Each is one JSON
+//! object with the virtual time `t` and a `kind`.
 //!
 //! Read from the world after each tick; nothing here changes it.
 
@@ -74,8 +74,9 @@ pub struct Tap {
     dead_seen: BTreeSet<u32>,
     /// What it carried when last looked at, each item's stack; `None` before the first look.
     carried: Option<BTreeMap<u32, i32>>,
-    /// Where the character stood after each tick of the last [`TRAIL_SECS`]: time, x, y, z.
-    trail: VecDeque<[f64; 4]>,
+    /// Where the character stood after each tick of the last [`TRAIL_SECS`]: time, the location's x,
+    /// y, z, then the body's.
+    trail: VecDeque<[f64; 7]>,
     /// The character's spell projectiles in flight, when followed (`debug-spells`).
     spells: Option<BTreeMap<u32, Flight>>,
 }
@@ -136,11 +137,25 @@ impl Tap {
         };
         let here = me.get_position(PositionType::Location);
         if let Some(p) = &here {
+            // The body's own place beside the location, which is synced from it in steps.
+            let body = me
+                .phys
+                .and_then(|h| empyrean_world::physics::phys_ext::position(w, h))
+                .map_or([f64::NAN; 3], |b| {
+                    [
+                        f64::from(b.frame.origin.x),
+                        f64::from(b.frame.origin.y),
+                        f64::from(b.frame.origin.z),
+                    ]
+                });
             self.trail.push_back([
                 t,
                 f64::from(p.position_x),
                 f64::from(p.position_y),
                 f64::from(p.position_z),
+                body[0],
+                body[1],
+                body[2],
             ]);
             while self.trail.front().is_some_and(|f| t - f[0] > TRAIL_SECS) {
                 self.trail.pop_front();

@@ -5481,6 +5481,17 @@ pub static DIVERGENCES: &[Divergence] = &[
         tests: "`empyrean-world::all::magic::strike_spells::real_content::stone_fists_and_demon_fists_make_every_piece_and_bring_it_down`",
     },
     Divergence {
+        id: "V-untargeted-strikes-fall",
+        kind: "fix",
+        headline: "A falling strike cast with no target in the world, such as MeteorStrike, \
+                   comes down on the caster's attack target, or on a player's selected creature \
+                   within radar range, and otherwise on the ground ten metres ahead of the \
+                   caster; ACE flew its pieces level from the sky along the caster's facing.",
+        tests: "`empyrean-world::all::magic::strike_spells::real_content::an_untargeted_meteorstrike_falls_on_the_ground_ahead_of_the_caster`, \
+                `empyrean-world::all::magic::strike_spells::real_content::an_untargeted_firestorm_falls_on_the_casters_selection`, \
+                `empyrean-world::all::magic::strike_spells::real_content::a_monsters_untargeted_firestorm_falls_on_its_attack_target`",
+    },
+    Divergence {
         id: "V-weapon-attack-skills",
         kind: "retail",
         headline: "Eighteen weapons attack with the skill retail's did, seven with Heavy, two with \

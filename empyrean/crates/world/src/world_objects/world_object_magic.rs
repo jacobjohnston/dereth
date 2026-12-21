@@ -2459,9 +2459,23 @@ pub fn create_spell_projectiles(
     // at the destroyed body's frame in landblock 0.
     let target = in_world(w, target);
 
-    let origins = calculate_projectile_origins(w, this, spell, spell_type, target);
+    // Not ACE's (a fix, V-untargeted-strikes-fall): a strike with no target falls on the
+    // caster's attack target or selection, else on the ground ahead; ACE flew it level.
+    let target = if spell_type == ProjectileSpellType::Strike && target.is_none() {
+        strike_fallback_target(w, this)
+    } else {
+        target
+    };
+    let on_ground_ahead = spell_type == ProjectileSpellType::Strike && target.is_none();
 
-    let velocity = calculate_projectile_velocity(w, this, spell, target, spell_type, origins[0]);
+    let mut origins = calculate_projectile_origins(w, this, spell, spell_type, target);
+
+    let velocity = if on_ground_ahead {
+        origins = strike_ground_origins(&origins);
+        strike_ground_velocity(w, this, spell, origins[0])
+    } else {
+        calculate_projectile_velocity(w, this, spell, target, spell_type, origins[0])
+    };
 
     launch_spell_projectiles(
         w,
@@ -2480,6 +2494,53 @@ pub fn create_spell_projectiles(
 
 // ACE: WorldObject.ProjHeight
 pub const PROJ_HEIGHT: f32 = 2.0 / 3.0;
+
+/// How far ahead of its caster an untargeted strike comes down (V-untargeted-strikes-fall).
+pub const STRIKE_GROUND_AHEAD: f32 = 10.0;
+
+/// The farthest selection an untargeted strike falls on: a player's radar range outdoors.
+const STRIKE_SELECTION_RANGE: f32 = 75.0;
+
+/// A strike's target when the cast named none in the world (V-untargeted-strikes-fall): a
+/// monster's attack target, or a player's selected creature within radar range.
+fn strike_fallback_target(w: &World, this: ObjectGuid) -> Option<ObjectGuid> {
+    let o = obj(w, this)?;
+    if o.is_creature() && !o.is_player() {
+        return in_world(w, creature_attack_target(w, this));
+    }
+    if !o.is_player() {
+        return None;
+    }
+    let selected = o
+        .health_query_target()
+        .or_else(|| o.current_appraisal_target())?;
+    let selected =
+        in_world(w, Some(ObjectGuid::new(selected))).filter(|&g| g != this && is_creature(w, g))?;
+    let here = ace_position(&physics_obj_position(w, this));
+    let there = ace_position(&physics_obj_position(w, selected));
+    (here.distance_2d(&there) <= STRIKE_SELECTION_RANGE).then_some(selected)
+}
+
+/// Untargeted strike origins (caster's frame) moved to fall on the ground
+/// [`STRIKE_GROUND_AHEAD`] in front of the caster, as a targeted strike's grid stands over its
+/// target turned to face the caster (V-untargeted-strikes-fall).
+fn strike_ground_origins(origins: &[Vector3]) -> Vec<Vector3> {
+    origins
+        .iter()
+        .map(|o| Vector3::new(-o.x, STRIKE_GROUND_AHEAD - o.y, o.z))
+        .collect()
+}
+
+/// The velocity of an untargeted strike made at `origin` (caster's frame), aimed at the ground
+/// [`STRIKE_GROUND_AHEAD`] in front of the caster at its feet's height (V-untargeted-strikes-fall).
+fn strike_ground_velocity(w: &World, this: ObjectGuid, spell: &Spell, origin: Vector3) -> Vector3 {
+    let caster_loc = ace_position(&physics_obj_position(w, this));
+    let rotation = caster_loc.rotation();
+    let start_pos = caster_loc.pos() + Vector3::transform(origin, rotation);
+    let end_pos =
+        caster_loc.pos() + Vector3::transform(Vector3::UNIT_Y * STRIKE_GROUND_AHEAD, rotation);
+    Vector3::normalize(end_pos - start_pos) * get_projectile_speed(w, this, spell, None)
+}
 
 /// The offset of the spawn point from the caster for the first projectile, in the caster's
 /// local space.

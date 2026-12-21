@@ -1,4 +1,4 @@
-//! Divergence: V-strike-pieces-skip-sight-test
+//! Divergence: V-strike-pieces-skip-sight-test, V-untargeted-strikes-fall
 //! The falling-strike war spells: made over their target and sent down at it.
 //! Fixture: retail dats and world.pack in the real-content tier.
 
@@ -6,10 +6,13 @@
 mod real_content {
     use crate::support::creature_world::real_content::*;
     use empyrean_world::entity::spell::Spell;
+    use empyrean_world::world_objects::monster_combat;
     use empyrean_world::world_objects::world_object_magic as magic;
 
     const STONE_FISTS: u32 = 1838;
     const DEMON_FISTS: u32 = 2045;
+    const FIRESTORM: u32 = 1834;
+    const METEOR_STRIKE: u32 = 4246;
     const DRUDGE_SKULKER: u32 = 7;
     const MOB: u32 = 0x8000_0F00;
 
@@ -122,6 +125,67 @@ mod real_content {
                 on_ground * 3 >= pieces,
                 "spell {id}: {on_ground} of {pieces} reach the ground"
             );
+        }
+    }
+
+    /// MeteorStrike's spell has no target type, so a cast names no target: its nine pieces fall
+    /// on the ground ten metres in front of the caster rather than flying level from 15 m up.
+    #[test]
+    fn an_untargeted_meteorstrike_falls_on_the_ground_ahead_of_the_caster() {
+        let (mut h, me, _) = scene();
+        let sps = cast(&mut h, me, METEOR_STRIKE, None);
+        assert_eq!(sps.len(), 9);
+        for &g in &sps {
+            let v = velocity(&h, g);
+            assert!(v.z < -10.0, "{g} falls: {v:?}");
+            assert!(h.o(g).projectile.unwrap().target.is_none());
+        }
+        run(&mut h, 90);
+        for &g in &sps {
+            assert!(impacted(&h, g), "{g} has landed");
+            let (x, y, z) = at(&h, g);
+            let off = ((x - 96.0).powi(2) + (y - 106.0).powi(2)).sqrt();
+            assert!(off < 8.0, "{g} lands near the ground ahead: {x}, {y}");
+            assert!(z - ground(&h, x, y) < 2.0, "{g} lands on the ground: {z}");
+        }
+    }
+
+    /// Firestorm cast with no target falls on the caster's selected creature.
+    #[test]
+    fn an_untargeted_firestorm_falls_on_the_casters_selection() {
+        let (mut h, me, mob) = scene();
+        h.w.objects
+            .get_mut(me)
+            .unwrap()
+            .set_health_query_target(Some(mob.full()));
+        let sps = cast(&mut h, me, FIRESTORM, None);
+        assert_eq!(sps.len(), 9);
+        assert_eq!(h.o(sps[0]).projectile.unwrap().target, Some(mob));
+        for &g in &sps {
+            let (x, y, _) = at(&h, g);
+            assert!(
+                (x - 96.0).abs() < 4.0 && (100.0..116.0).contains(&y),
+                "{g} over the drudge: {x}, {y}"
+            );
+            assert!(velocity(&h, g).z < -10.0, "{g} falls");
+        }
+    }
+
+    /// A monster's Firestorm with no target named falls on its attack target.
+    #[test]
+    fn a_monsters_untargeted_firestorm_falls_on_its_attack_target() {
+        let (mut h, me, mob) = scene();
+        monster_combat::set_attack_target(&mut h.w, mob, Some(me));
+        let sps = cast(&mut h, mob, FIRESTORM, None);
+        assert_eq!(sps.len(), 9);
+        assert_eq!(h.o(sps[0]).projectile.unwrap().target, Some(me));
+        for &g in &sps {
+            let (x, y, _) = at(&h, g);
+            assert!(
+                (x - 96.0).abs() < 4.0 && (96.0..112.0).contains(&y),
+                "{g} over the player: {x}, {y}"
+            );
+            assert!(velocity(&h, g).z < -10.0, "{g} falls");
         }
     }
 }

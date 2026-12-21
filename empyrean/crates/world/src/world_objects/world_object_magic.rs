@@ -2985,7 +2985,12 @@ pub fn launch_spell_projectiles(
             game_message_script(sp, empyrean_entity::enums::PlayScript::Launch, intensity),
         );
 
-        if !crate::world_objects::world_object::is_projectile_visible(w, this, sp) {
+        // Not ACE's (a fix, V-strike-pieces-skip-sight-test): a strike piece is made over its
+        // target, and ACE's sweep of its sphere to the caster's eye struck the ground beside the
+        // caster for a large piece (Stone Fists), bursting it as it was made.
+        if spell_type != ProjectileSpellType::Strike
+            && !crate::world_objects::world_object::is_projectile_visible(w, this, sp)
+        {
             crate::dispatch::on_collide_environment::on_collide_environment(w, sp);
             continue;
         }

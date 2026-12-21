@@ -5471,6 +5471,16 @@ pub static DIVERGENCES: &[Divergence] = &[
                 `empyrean-content::lib::corrections::tests::a_world_that_stores_another_drain_share_keeps_it`",
     },
     Divergence {
+        id: "V-strike-pieces-skip-sight-test",
+        kind: "fix",
+        headline: "The pieces of a falling strike, made in the sky over their target, are not \
+                   tested for the caster's line of sight, so every boulder of Stone Fists and \
+                   Demon Fists falls; ACE swept each piece's own sphere to the caster's eye, and \
+                   a large piece not straight overhead struck the ground first and burst as it \
+                   was made.",
+        tests: "`empyrean-world::all::magic::strike_spells::real_content::stone_fists_and_demon_fists_make_every_piece_and_bring_it_down`",
+    },
+    Divergence {
         id: "V-weapon-attack-skills",
         kind: "retail",
         headline: "Eighteen weapons attack with the skill retail's did, seven with Heavy, two with \

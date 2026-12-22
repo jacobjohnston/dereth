@@ -3283,7 +3283,7 @@ dependencies = [
 
 [[package]]
 name = "empyrean-sim"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "empyrean-command",
  "empyrean-common",

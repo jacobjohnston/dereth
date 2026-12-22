@@ -3,8 +3,9 @@
 -- Each row of commands.txt is a command a server of this project answers from chat: its verb, its
 -- group, its flags (`confirm`: hard to undo or reaching other players, so it takes a second press;
 -- `selection`: with nothing after it, it acts on what the server takes for the selection;
--- `selection-if-any`: it acts on the selection when there is one, else on you), what goes after
--- it and what it does. `-` stands for an empty field.
+-- `selection-if-any`: it acts on the selection when there is one, else on you; `ask`: not every
+-- server has it, so it is listed only once the server says it does), what goes after it and what
+-- it does. `-` stands for an empty field.
 
 local M = {}
 
@@ -20,8 +21,8 @@ local function field(v)
 	return v
 end
 
--- The rows of commands.txt, in order: `{ verb, group, confirm, selection, usage, about }`, where
--- `selection` is "always", "if-any" or nil.
+-- The rows of commands.txt, in order: `{ verb, group, confirm, selection, ask, usage, about }`,
+-- where `selection` is "always", "if-any" or nil.
 function M.read(text)
 	local rows = {}
 	for line in string.gmatch(text or "", "[^\r\n]+") do
@@ -42,6 +43,7 @@ function M.read(text)
 				group = f[2],
 				confirm = string.find(flags, ",confirm,", 1, true) ~= nil,
 				selection = selection,
+				ask = string.find(flags, ",ask,", 1, true) ~= nil,
 				usage = field(f[4]),
 				about = f[5],
 			})
@@ -98,6 +100,17 @@ end
 -- Whether `text` is a whole number no less than zero.
 function M.is_count(text)
 	return text ~= nil and string.match(text, "^%d+$") ~= nil
+end
+
+-- Whether `answer`, the server's list of its commands about doors, has the command `verb`.
+function M.has_door_command(answer, verb)
+	for line in string.gmatch(answer, "[^\r\n]+") do
+		local listed, about = string.match(line, "^@(%S+) %- (.*)$")
+		if listed ~= nil and string.lower(listed) == verb and string.find(string.lower(about), "door", 1, true) then
+			return true
+		end
+	end
+	return false
 end
 
 -- A chat line without the timestamp a player's options may put in front of it.

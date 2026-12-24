@@ -5501,6 +5501,16 @@ pub static DIVERGENCES: &[Divergence] = &[
                 `empyrean-world::all::content::crafting::a_weapon_that_reads_with_its_kind_can_be_tailored`, \
                 `empyrean-world::all::content::world_pack_corrections::recorded_content_real::real_content::eighteen_weapons_are_made_with_retails_attack_skill`",
     },
+    Divergence {
+        id: "V-weenie-list",
+        kind: "arch",
+        headline: "With publishing switched on, the status endpoint also serves the world's weenie \
+                   list: every weenie's class id, class name, kinds, level, icon and name, for an \
+                   administrator's client that spawns by name.",
+        tests: "`empyrean-server::all::status::weenie_list::the_weenie_list_names_every_weenie_in_class_id_order_with_its_kinds_level_and_icon`, \
+                `empyrean-server::all::status::weenie_list::weenies_are_not_served_unless_publishing_is_on`, \
+                `empyrean-server::all::status::weenie_list::published_weenies_are_served_as_tab_separated_values_once_built`",
+    },
 ];
 
 #[cfg(test)]

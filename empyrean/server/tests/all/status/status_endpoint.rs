@@ -345,6 +345,7 @@ fn a_shut_down_endpoint_frees_its_address() {
         "127.0.0.1:0".parse().unwrap(),
         Vec::new(),
         None,
+        None,
         || Some(sample()),
     )
     .expect("started");

@@ -222,6 +222,13 @@ pub const SECTIONS: &[Section] = &[
                  status_address.",
             ),
             e(
+                "art_pack_path",
+                "ArtPackPath",
+                "An art pack the status endpoint serves as GET /art-pack, for clients that draw one\n\
+                 over their own (Pyreal); the status document names its size and SHA-256. Retail and\n\
+                 Dereth clients never ask for it. Empty serves none; it needs status_address.",
+            ),
+            e(
                 "interactive_console",
                 "InteractiveConsole",
                 "Read console commands from standard input. Set it false when the server runs as a\n\

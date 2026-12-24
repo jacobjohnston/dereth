@@ -30,6 +30,10 @@
 //! `/places` and `/marks` are `404` like any other path. `/places?version=2` answers the places
 //! followed by the marks, as it did before `/marks`.
 //!
+//! With `server.art_pack_path` set, it answers `GET /art-pack` with that art pack for clients that
+//! draw one ([`crate::art_pack`]), and the status document names it (`"art_pack"`: its path, size and
+//! SHA-256; `null` without one).
+//!
 //! With `server.publish_weenies` on, it answers `GET /weenies` the same way with the world's weenie
 //! list ([`crate::weenie_list`]: every weenie's class id, class name, kinds, level, icon and name).
 //!
@@ -52,6 +56,7 @@ use empyrean_world::managers::landblock_manager;
 use empyrean_world::managers::world_manager::WorldStatusState;
 use empyrean_world::World;
 
+use crate::art_pack::{self, ServedArtPack};
 use crate::portal_table::PortalTable;
 use crate::weenie_list::WeenieList;
 
@@ -410,6 +415,62 @@ fn with_header(mut response: Vec<u8>, header: &str) -> Vec<u8> {
     response
 }
 
+/// [`respond_with_lists`], also answering `/art-pack` from `art_pack` when one is served, and
+/// naming it in the status document (`"art_pack"`, `null` without one).
+#[must_use]
+pub fn respond_with_all(
+    request_line: &str,
+    snapshot: impl FnOnce() -> Option<StatusSnapshot>,
+    portals: Option<&PortalTable>,
+    weenies: Option<&WeenieList>,
+    art_pack: Option<&ServedArtPack>,
+) -> Vec<u8> {
+    let mut parts = request_line.split_whitespace();
+    let (method, target) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+    let path = target.split('?').next().unwrap_or("");
+    let head_only = method == "HEAD";
+    match path {
+        "/art-pack" if art_pack.is_some() && (method == "GET" || head_only) => {
+            match art_pack.and_then(ServedArtPack::current) {
+                Some(file) => {
+                    let mut out = art_pack_head(file.bytes.len());
+                    if !head_only {
+                        out.extend_from_slice(&file.bytes);
+                    }
+                    out
+                }
+                None => response(503, "text/plain", "the art pack will not read\n", head_only),
+            }
+        }
+        "/status" | "/v1/world" => {
+            let got = respond_with_lists(&format!("GET {target}"), snapshot, portals, weenies);
+            let Some(at) = got.windows(4).position(|w| w == b"\r\n\r\n") else {
+                return got;
+            };
+            if !got.starts_with(b"HTTP/1.0 200") {
+                return if head_only {
+                    got[..at + 4].to_vec()
+                } else {
+                    got
+                };
+            }
+            let body = String::from_utf8_lossy(&got[at + 4..]);
+            let file = art_pack.and_then(ServedArtPack::current);
+            let body = art_pack::with_art_pack(&body, &art_pack::status_value(file.as_ref()));
+            response(200, "application/json", &body, head_only)
+        }
+        _ => respond_with_lists(request_line, snapshot, portals, weenies),
+    }
+}
+
+/// The head of `/art-pack`'s answer, for a body of `len` bytes.
+fn art_pack_head(len: usize) -> Vec<u8> {
+    format!(
+        "HTTP/1.0 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {len}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+    )
+    .into_bytes()
+}
+
 /// A running status endpoint.
 #[derive(Debug)]
 pub struct StatusEndpoint {
@@ -455,6 +516,21 @@ pub fn start(
     weenies: Option<WeenieList>,
     snapshot: impl Fn() -> Option<StatusSnapshot> + Send + 'static,
 ) -> Result<StatusEndpoint, String> {
+    start_with_art_pack(addr, allowed_origins, portals, weenies, None, snapshot)
+}
+
+/// [`start`], also serving `art_pack` as `/art-pack`, each answer on a thread of its own.
+///
+/// # Errors
+/// The address cannot be bound, or the thread cannot start.
+pub fn start_with_art_pack(
+    addr: SocketAddr,
+    allowed_origins: Vec<String>,
+    portals: Option<PortalTable>,
+    weenies: Option<WeenieList>,
+    art_pack: Option<Arc<ServedArtPack>>,
+    snapshot: impl Fn() -> Option<StatusSnapshot> + Send + 'static,
+) -> Result<StatusEndpoint, String> {
     let listener = TcpListener::bind(addr).map_err(|e| format!("{addr}: {e}"))?;
     let local = listener.local_addr().map_err(|e| format!("{addr}: {e}"))?;
     let stopped = Arc::new(AtomicBool::new(false));
@@ -472,6 +548,7 @@ pub fn start(
                             stream,
                             &allowed_origins,
                             (portals.as_ref(), weenies.as_ref()),
+                            art_pack.as_ref(),
                             &snapshot,
                         );
                     }
@@ -487,6 +564,7 @@ fn serve_one(
     mut stream: TcpStream,
     allowed_origins: &[String],
     (portals, weenies): (Option<&PortalTable>, Option<&WeenieList>),
+    art_pack: Option<&Arc<ServedArtPack>>,
     snapshot: &dyn Fn() -> Option<StatusSnapshot>,
 ) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
@@ -509,7 +587,28 @@ fn serve_one(
             .eq_ignore_ascii_case("origin")
             .then(|| value.trim())
     });
-    let mut answer = respond_with_lists(request_line, snapshot, portals, weenies);
+    if let Some(pack) = art_pack.filter(|_| {
+        let mut parts = request_line.split_whitespace();
+        parts.next() == Some("GET")
+            && parts.next().and_then(|t| t.split('?').next()) == Some("/art-pack")
+    }) {
+        // A pack takes a while to send: on a thread of its own, so /status keeps answering.
+        let pack = Arc::clone(pack);
+        let spawned = std::thread::Builder::new()
+            .name("Status Endpoint Art Pack".to_owned())
+            .spawn(move || {
+                let _ = stream.set_write_timeout(Some(Duration::from_secs(60)));
+                let answer = respond_with_all("GET /art-pack", || None, None, None, Some(&pack));
+                let _ = stream.write_all(&answer);
+                let _ = stream.flush();
+            });
+        if let Err(e) = spawned {
+            log::warn!("Status endpoint: the art pack is not sent: {e}");
+        }
+        return;
+    }
+    let art_pack = art_pack.map(|p| &**p);
+    let mut answer = respond_with_all(request_line, snapshot, portals, weenies, art_pack);
     if let Some(header) = cors_header(origin, allowed_origins) {
         answer = with_header(answer, &header);
     }

@@ -36,6 +36,12 @@ pub static HANDLERS: &[PyHandler] = &[
         state: SessionState::AuthConnected,
         handler: crate::ai_players::extensions::handshake,
     },
+    PyHandler {
+        sub: sub::AUTOMATION_STATUS,
+        name: "Py_AutomationStatus",
+        state: SessionState::WorldConnected,
+        handler: crate::automation_status::handle,
+    },
 ];
 
 /// A Py message from `session`: run its handler when the session is in that handler's state, as
@@ -101,6 +107,16 @@ pub fn old_handshake(
     if let Some(s) = w.sessions.get_mut(session) {
         s.old_pyreal = true;
     }
+    Ok(())
+}
+
+/// Another message from an older Pyreal, before Py: dropped quietly.
+pub fn old_message(
+    _w: &mut World,
+    message: &mut Payload<'_>,
+    _session: SessionId,
+) -> HandlerResult {
+    let _ = message.read_bytes(message.remaining());
     Ok(())
 }
 

@@ -24,6 +24,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 - The server uses less memory for the models it loads, keeping only what it collides with.
 - Fixed strangers getting past the barriers in an owned villa's or mansion's basement while the house above was not loaded, and the log filling with RootHouse warnings beside basements.
 - Fixed players being sent back at the door of a house they may enter, and the log filling with prepare_mover warnings.
+- Pyreal clients tell the server which automation features they run and whether the player is at the keyboard. Each start and stop is logged, and staff see it with @automation.
 
 ## 0.6.3 (2026-12-24)
 

@@ -15,6 +15,8 @@
 //!   source offer; ACE makes none).
 //! - [`dn`]: `dn`, `derethnetwork` and `dng`, new names: the Dereth Network's command, and its
 //!   short form for a line in the Global room.
+//! - [`door_commands`]: `open` and `close`, new names: a door opened or closed whatever its state,
+//!   for doors that are stuck.
 //! - [`reload_dat_overlay`]: `reload-dat-overlay`, a new name: the world's data overlay read again
 //!   and landblocks built again from it, for a world builder's live loop.
 //! - [`reset_property`]: `resetproperty`, a new name: a server property back to its default, its
@@ -47,6 +49,7 @@ pub mod character_file;
 pub mod character_plus;
 pub mod command_table;
 pub mod dn;
+pub mod door_commands;
 pub mod help_commands;
 pub mod playtest_character;
 pub mod reload_dat_overlay;
@@ -65,6 +68,7 @@ pub fn command_handlers() -> Vec<CommandHandlerInfo> {
     all.extend(report_bug::command_handlers());
     all.extend(source::command_handlers());
     all.extend(dn::command_handlers());
+    all.extend(door_commands::command_handlers());
     all.extend(reload_dat_overlay::command_handlers());
     all.extend(playtest_character::command_handlers());
     all.extend(save_world::command_handlers());

@@ -5427,6 +5427,25 @@ pub static DIVERGENCES: &[Divergence] = &[
                 `empyrean-world::all::magic::spellcasting::launch_projectiles::a_life_projectile_hurts_a_crystal_golem`",
     },
     Divergence {
+        id: "V-door-commands",
+        kind: "arch",
+        headline: "`@open` and `@close` open or close the selected door, or one named by its id, \
+                   whatever its state (locked, busy, already open or shut), for doors that are \
+                   stuck; a locked door stays locked and the door closes after its usual time, as \
+                   after a use. ACE has no such commands.",
+        tests: "`empyrean-command::all::commands::door_commands::a_door_id_is_read_with_or_without_0x`, \
+                `empyrean-command::all::commands::door_commands::open_opens_a_shut_door_named_by_its_id`, \
+                `empyrean-command::all::commands::door_commands::open_opens_a_locked_door_and_leaves_it_locked`, \
+                `empyrean-command::all::commands::door_commands::open_opens_a_door_busy_closing`, \
+                `empyrean-command::all::commands::door_commands::open_plays_the_open_motion_again_on_an_open_door`, \
+                `empyrean-command::all::commands::door_commands::close_closes_an_open_door_selected_by_the_player`, \
+                `empyrean-command::all::commands::door_commands::close_closes_a_door_busy_opening`, \
+                `empyrean-command::all::commands::door_commands::close_closes_an_open_locked_door`, \
+                `empyrean-command::all::commands::door_commands::close_plays_the_close_motion_again_on_a_shut_door`, \
+                `empyrean-command::all::commands::door_commands::a_door_opened_by_the_player_selecting_it_opens`, \
+                `empyrean-command::all::commands::door_commands::what_is_not_a_door_is_refused_and_said_so`",
+    },
+    Divergence {
         id: "V-drain-resistance-after-cap",
         kind: "retail",
         headline: "At the end of retail and on New Dereth a target's drain resistance counts after \

@@ -13,7 +13,7 @@ use empyrean_entity::enums::AccessLevel;
 pub const REPLACED: [&str; 1] = ["reportbug"];
 
 /// Commands only Empyrean has.
-pub const EMPYREAN_NAMES: [&str; 17] = [
+pub const EMPYREAN_NAMES: [&str; 19] = [
     "emphelp",
     "empcommands",
     "empversion",
@@ -21,6 +21,8 @@ pub const EMPYREAN_NAMES: [&str; 17] = [
     "dn",
     "derethnetwork",
     "dng",
+    "open",
+    "close",
     "reload-dat-overlay",
     "playtest-character",
     "save-world",

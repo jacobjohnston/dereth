@@ -223,6 +223,30 @@ pub fn door_act_on_use(
     }
 }
 
+/// Not ACE's (V-door-commands): opens or closes the door whatever its state (locked, busy, already open or
+/// shut), for `@open` and `@close`, then starts its auto-close timer as a use does. A locked door
+/// stays locked.
+// DIVERGE (V-door-commands): ACE has no command that opens or closes a door.
+pub fn force(w: &mut World, this: ObjectGuid, open_it: bool, by: ObjectGuid) {
+    let o = obj_mut(w, this);
+    o.wo.world_object.is_busy = false;
+    door_fields_mut(o).current_motion = None;
+    if open_it {
+        open(w, this, by);
+    } else {
+        close(w, this, by);
+    }
+
+    let use_timestamp = w.now.unix_time;
+    obj_mut(w, this).set_use_timestamp(Some(use_timestamp));
+    let mut auto_close_timer = ActionChain::new();
+    auto_close_timer.add_delay_seconds(w, obj(w, this).reset_interval().unwrap_or(0.0));
+    auto_close_timer.add_action(Actor::Object(this), move |w: &mut World| {
+        reset(w, this, use_timestamp)
+    });
+    auto_close_timer.enqueue_chain(w);
+}
+
 /// Plays the open motion, makes the door ethereal and busy for the animation. `opener` is
 /// `ObjectGuid.Invalid` (ACE's default `new ObjectGuid()`) for a reset.
 // ACE: Door.Open

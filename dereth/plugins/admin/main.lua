@@ -23,6 +23,11 @@ local NO_REPLY_SECONDS = 5
 -- How long the window waits for the list of players.
 local LIST_SECONDS = 5
 local MAX_REPLIES = 200
+-- What asks the server which of the table's `ask` commands it has, and how its answer starts.
+local ASK = "@acecommands door"
+local ASK_ANSWER = "Note: You may substitute a forward slash"
+-- How long that answer is waited for.
+local ASK_SECONDS = 30
 -- The kinds of line a server answers a command in.
 local REPLY_KINDS = {
 	default = true, system = true, magic = true, help = true, world_broadcast = true, error = true,
@@ -43,6 +48,8 @@ local online = {}
 local location_wanted = false
 local recent = {}
 local chosen = nil -- the Commands tab's command
+local asked = nil -- when ASK was sent
+local has = {} -- the `ask` commands the server said it has
 
 -- Whether the character has the administrator flag.
 local function is_admin()
@@ -230,7 +237,8 @@ local function show_commands()
 	local group = win:get("group").value
 	local rows = {}
 	for _, c in ipairs(COMMANDS) do
-		if (group == "All" or c.group == group)
+		if (not c.ask or has[c.verb])
+			and (group == "All" or c.group == group)
 			and (string.find(string.lower(c.verb), wanted, 1, true) or string.find(string.lower(c.about), wanted, 1, true)) then
 			table.insert(rows, { "@" .. c.verb, c.about })
 		end
@@ -617,6 +625,31 @@ local function ask_online()
 	send({ "@listplayers" })
 end
 
+-- Ask once which of the `ask` commands the server has, before the window opens, so its buttons
+-- have the plugin's whole chat allowance; a refused line is asked again a second later.
+local function ask_commands()
+	if asked == nil and pcall(chat.command, ASK) then
+		asked = os.clock()
+	end
+end
+
+-- Takes the answer to ASK, which is not shown in the chat. Whether `e` was it.
+local function took_commands(e)
+	if asked == nil or os.clock() - asked > ASK_SECONDS
+		or not string.find(L.without_stamp(e.text or ""), ASK_ANSWER, 1, true) then
+		return false
+	end
+	for _, c in ipairs(COMMANDS) do
+		if c.ask then
+			has[c.verb] = L.has_door_command(e.text, c.verb)
+		end
+	end
+	asked = -math.huge
+	chat.hide(e)
+	show_commands()
+	return true
+end
+
 -- The window as the flag says: the forms for an administrator, the notice for anyone else who
 -- had them earlier in the session.
 local function follow_flag()
@@ -633,6 +666,7 @@ local function follow_flag()
 		armed = nil
 	end
 	if full then
+		ask_commands()
 		show_selection()
 	end
 end
@@ -737,6 +771,9 @@ end)
 -- player says or emotes never fills the list of players or the location.
 on("chat.line", function(e)
 	if not full or not REPLY_KINDS[e.kind] then
+		return
+	end
+	if took_commands(e) then
 		return
 	end
 	local now = os.clock()

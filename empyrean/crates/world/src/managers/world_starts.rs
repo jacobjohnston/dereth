@@ -401,6 +401,15 @@ pub fn served_overlay(
     served: &Path,
 ) -> Result<Option<(PathBuf, Vec<u16>)>, String> {
     let bases = bases()?;
+    // Not ACE (V-sudden-season): files from before Throne of Destiny get the winter alone.
+    let modern = bases
+        .iter()
+        .all(|(_, f)| f.era() == dereth_dat::ContainerEra::Modern);
+    let (table, contracts) = if modern {
+        (table, contracts)
+    } else {
+        (None, None)
+    };
     let mut laid = Vec::new();
     // Each base file with the land over it, as the server reads it.
     let land = |kind: ModernDat| -> Result<Option<DatFile>, String> {
@@ -507,11 +516,21 @@ pub fn served_overlay(
         }
     }
     let mut blocks = Vec::new();
-    if let Some((_, base)) = bases.iter().find(|(t, _)| *t == ModernDat::Cell) {
+    if let Some((_, base)) = bases
+        .iter()
+        .find(|(t, _)| *t == ModernDat::Cell)
+        .filter(|_| modern)
+    {
         let served_cell = land(ModernDat::Cell)?.unwrap_or_else(|| base.base());
         let (records, brought) = dungeon_records(&placed_cells(content), &served_cell, base);
         laid.extend(records);
         blocks = brought;
+    }
+    // DIVERGE (V-sudden-season): the Sudden Season winter's Regions and snowfall, when it is on or was served.
+    let winter = crate::managers::sudden_season::configured();
+    match crate::managers::sudden_season::records(&bases, overlay, served, winter) {
+        Ok(records) => laid.extend(records),
+        Err(e) => log::error!("The Sudden Season winter is not served: {e}"),
     }
     if laid.is_empty() {
         return Ok(None);

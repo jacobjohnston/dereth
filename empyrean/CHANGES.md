@@ -30,6 +30,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 - Pyreal clients are sent each hit their character or combat pet deals or takes, with its target, so damage numbers show on the right creature, including the killing blow.
 - Pyreal clients can loot everything from a corpse or chest in one request, with one walk and one pickup, by the same rules as taking each item.
 - `@open` and `@close` open or close the selected door, or one named by its id, even when it is locked, busy or stuck.
+- Worlds can serve the Sudden Season winter of December 1999, with snowy land, snow and blizzards in place of rain, and flurries on cloudy days (`[sudden_season] winter`). A retail client shows it from its next start.
 
 ## 0.6.3 (2026-12-24)
 

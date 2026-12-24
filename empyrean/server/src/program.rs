@@ -412,12 +412,21 @@ fn run(options: &Options) -> ExitCode {
     // took off.
     let overlay = config.dat_overlay.path.trim();
     let mut served_layer = None;
+    let served = paths.resolve(world_starts::SERVED);
+    // DIVERGE (V-sudden-season): a world from before Throne of Destiny lays a layer for the winter alone.
+    let winter =
+        empyrean_world::managers::sudden_season::wanted(config.sudden_season.winter, &served);
+    if config.sudden_season.winter && overlay.is_empty() {
+        log::warn!(
+            "The Sudden Season winter needs a data overlay ([dat_overlay] path); not served"
+        );
+    }
     let dats = if overlay.is_empty()
-        || dat_directory::world_set(&config, &paths) != dereth_dat::ContainerEra::Modern
+        || (dat_directory::world_set(&config, &paths) != dereth_dat::ContainerEra::Modern
+            && !winter)
     {
         dats
     } else {
-        let served = paths.resolve(world_starts::SERVED);
         // The world keeps where its layer is laid, so a reload of the overlay lays it again.
         served_layer = Some(world_starts::ServedLayer::new(
             served.clone(),

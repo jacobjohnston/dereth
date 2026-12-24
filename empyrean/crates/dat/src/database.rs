@@ -133,6 +133,34 @@ renumbered_file_types!(
     assets::SpellComponentTable => numbering::spell_component_table,
 );
 
+/// Not ACE: the shared decoders of the models, keeping only what the server reads of them
+/// ([`crate::file_types::render_data`]).
+macro_rules! physics_only_file_types {
+    ($($t:ty => $f:path),* $(,)?) => {
+        $(impl DatFileType for $t {
+            fn unpack(file_id: u32, bytes: &[u8]) -> Result<Self, UnpackError> {
+                let mut t = <$t as Decode>::decode_payload(DataId(file_id), bytes)?;
+                $f(&mut t);
+                Ok(t)
+            }
+            fn unpack_in(
+                era: ContainerEra,
+                file_id: u32,
+                bytes: &[u8],
+            ) -> Result<Self, UnpackError> {
+                let mut t = <$t as Decode>::decode_payload_in(era, DataId(file_id), bytes)?;
+                $f(&mut t);
+                Ok(t)
+            }
+        })*
+    };
+}
+
+physics_only_file_types!(
+    assets::Environment => crate::file_types::render_data::strip_environment,
+    assets::GfxObj => crate::file_types::render_data::strip_gfx_obj,
+);
+
 shared_file_types!(
     assets::ActionMap,
     assets::Animation,
@@ -147,9 +175,7 @@ shared_file_types!(
     assets::DualDidMapper,
     assets::EnumMapper,
     assets::EnvCell,
-    assets::Environment,
     assets::Font,
-    assets::GfxObj,
     assets::GfxObjDegradeInfo,
     assets::LandblockInfo,
     assets::LanguageInfo,

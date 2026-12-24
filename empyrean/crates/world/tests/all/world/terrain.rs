@@ -1,7 +1,7 @@
 //! ACE: Source/ACE.Server/Physics/Common/Landblock.cs::GetZ
 //! Landblock GetZ on terrain plane, adjust_to_outside, building-cell encounter destroyed, boot
 //! preload, unloading a player landblock is a bug; real-content Holtburg terrain/building
-//! agreement.
+//! agreement and the size of the models it caches.
 //! Fixture: ACE vectors and explicit expected values, synthetic dats, isolated world state, retail dats or world.pack in the real-content tier.
 
 use std::sync::Arc;
@@ -545,5 +545,207 @@ mod real_content {
         }
         assert!(ours.len() > 5, "Holtburg has buildings: {ours:X?}");
         assert_eq!(ours, shells);
+    }
+
+    /// The models the server caches for Holtburg and its eight neighbours, and for the Town
+    /// Network, measured whole and as the cache keeps them. The sizes count each vector's
+    /// capacity (map nodes and allocator overhead are not counted).
+    #[test]
+    fn the_cached_models_of_holtburg_and_a_dungeon_keep_only_their_physics_half() {
+        use std::collections::BTreeSet;
+        use std::mem::{size_of, size_of_val};
+
+        use dereth_assets::{
+            BspTree, Decode, Environment, GfxObj, GfxObjDegradeInfo, Polygon, Setup, VertexArray,
+        };
+
+        fn vec<T>(v: &Vec<T>) -> usize {
+            v.capacity() * size_of::<T>()
+        }
+        fn vertices(va: &VertexArray) -> usize {
+            vec(&va.vertices) + va.vertices.iter().map(|v| vec(&v.uvs)).sum::<usize>()
+        }
+        fn polygons(ps: &Vec<Polygon>) -> usize {
+            vec(ps)
+                + ps.iter()
+                    .map(|p| {
+                        vec(&p.vertex_ids)
+                            + p.pos_uv_indices.as_ref().map_or(0, vec)
+                            + p.neg_uv_indices.as_ref().map_or(0, vec)
+                    })
+                    .sum::<usize>()
+        }
+        fn bsp(t: &BspTree) -> usize {
+            vec(&t.nodes)
+                + t.nodes
+                    .iter()
+                    .map(|n| vec(&n.in_polys) + vec(&n.in_portals))
+                    .sum::<usize>()
+        }
+        fn gfx(g: &GfxObj) -> usize {
+            size_of::<GfxObj>()
+                + vec(&g.surfaces)
+                + vertices(&g.vertex_array)
+                + polygons(&g.physics_polygons)
+                + g.physics_bsp.as_ref().map_or(0, bsp)
+                + polygons(&g.polygons)
+                + g.drawing_bsp.as_ref().map_or(0, bsp)
+        }
+        fn env(e: &Environment) -> usize {
+            size_of::<Environment>()
+                + vec(&e.cells)
+                + e.cells
+                    .iter()
+                    .map(|c| {
+                        vertices(&c.vertex_array)
+                            + polygons(&c.polygons)
+                            + vec(&c.portals)
+                            + bsp(&c.cell_bsp)
+                            + polygons(&c.physics_polygons)
+                            + bsp(&c.physics_bsp)
+                            + c.drawing_bsp.as_ref().map_or(0, bsp)
+                    })
+                    .sum::<usize>()
+        }
+        fn setup(s: &Setup) -> usize {
+            size_of::<Setup>()
+                + vec(&s.parts)
+                + s.parent_index.as_ref().map_or(0, vec)
+                + s.default_scale.as_ref().map_or(0, vec)
+                + vec(&s.cylspheres)
+                + vec(&s.spheres)
+                + s.placement_frames
+                    .values()
+                    .map(|p| 4 + size_of_val(p) + vec(&p.frames) + vec(&p.hooks))
+                    .sum::<usize>()
+                + s.holding_locations.len()
+                    * (4 + size_of::<dereth_assets::geometry::LocationEntry>())
+                + s.connection_points.len()
+                    * (4 + size_of::<dereth_assets::geometry::LocationEntry>())
+                + s.lights.len() * (4 + size_of::<dereth_assets::geometry::LightInfo>())
+        }
+
+        let dats = dats();
+        let clock = VirtualClock::default();
+        let mut w = World::new(ClockSnapshot::take(&clock, 0.0), Arc::clone(&dats));
+        let portal = dats.portal_dat();
+        let era = portal.container_era();
+        let whole_bytes = |id: u32| portal.get_reader_for_file(id).expect("the file is there");
+        let towns: Vec<u16> = (0xA8..=0xAA_u16)
+            .flat_map(|x| (0xB3..=0xB5_u16).map(move |y| (x << 8) | y))
+            .collect();
+        for (name, blocks) in [
+            ("Holtburg and neighbours", towns),
+            ("Town Network 0x0007", vec![0x0007]),
+        ] {
+            let (mut setups, mut gfxobjs, mut envs, mut degrades) = (
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+            );
+            for &b in &blocks {
+                assert!(phys_ext::load_landblock(&mut w, b), "0x{b:04X} loads");
+                for (_, s, _) in phys_ext::dat_static_placements(&w, b) {
+                    match s.id.0 >> 24 {
+                        0x02 => setups.insert(s.id.0),
+                        _ => gfxobjs.insert(s.id.0),
+                    };
+                }
+                let block = dereth_primitives::LandblockId(b);
+                if let Some(lbi) = dats
+                    .cell_dat()
+                    .read_from_dat::<LandblockInfo>(block.info_id().0)
+                {
+                    gfxobjs.extend(
+                        lbi.buildings
+                            .iter()
+                            .map(|b| b.id.0)
+                            .filter(|id| id >> 24 == 0x01),
+                    );
+                    for i in 0..lbi.num_cells {
+                        let id = (u32::from(b) << 16) | (0x100 + i);
+                        if let Some(c) = dats
+                            .cell_dat()
+                            .read_from_dat::<empyrean_dat::file_types::EnvCell>(id)
+                        {
+                            envs.insert(c.environment.0);
+                        }
+                    }
+                }
+            }
+            let (mut setup_bytes, mut degrade_bytes) = (0, 0);
+            for &id in &setups {
+                let Some(s) = portal.read_from_dat::<Setup>(id) else {
+                    continue;
+                };
+                setup_bytes += setup(&s);
+                gfxobjs.extend(s.parts.iter().map(|p| p.0));
+            }
+            let (mut gfx_whole, mut gfx_kept) = (0, 0);
+            for &id in &gfxobjs {
+                let whole =
+                    GfxObj::decode_payload_in(era, DataId(id), &whole_bytes(id)).expect("decodes");
+                let kept = portal
+                    .read_from_dat::<GfxObj>(id)
+                    .expect("the cache has it");
+                gfx_whole += gfx(&whole);
+                gfx_kept += gfx(&kept);
+                degrades.extend(kept.did_degrade.map(|d| d.0));
+            }
+            for &id in &degrades {
+                if let Some(d) = portal.read_from_dat::<GfxObjDegradeInfo>(id) {
+                    degrade_bytes += size_of::<GfxObjDegradeInfo>() + vec(&d.degrades);
+                }
+            }
+            let (mut env_whole, mut env_kept) = (0, 0);
+            for &id in &envs {
+                let whole = Environment::decode_payload_in(era, DataId(id), &whole_bytes(id))
+                    .expect("decodes");
+                let kept = portal
+                    .read_from_dat::<Environment>(id)
+                    .expect("the cache has it");
+                env_whole += env(&whole);
+                env_kept += env(&kept);
+            }
+            eprintln!(
+                "{name}: {} GfxObj {gfx_whole} -> {gfx_kept} bytes, {} Environment {env_whole} -> \
+                 {env_kept} bytes, {} Setup {setup_bytes} bytes, {} GfxObjDegradeInfo \
+                 {degrade_bytes} bytes",
+                gfxobjs.len(),
+                envs.len(),
+                setups.len(),
+                degrades.len(),
+            );
+            assert!(gfx_kept * 2 < gfx_whole && env_kept < env_whole);
+        }
+
+        // Every model in the portal dat, as an upper bound.
+        let (mut gfx_whole, mut gfx_kept, mut env_whole, mut env_kept) = (0, 0, 0, 0);
+        for id in portal.all_files() {
+            match id >> 24 {
+                0x01 => {
+                    let whole = GfxObj::decode_payload_in(era, DataId(id), &whole_bytes(id))
+                        .expect("decodes");
+                    let mut kept = whole.clone();
+                    empyrean_dat::file_types::render_data::strip_gfx_obj(&mut kept);
+                    gfx_whole += gfx(&whole);
+                    gfx_kept += gfx(&kept);
+                }
+                0x0D => {
+                    let whole = Environment::decode_payload_in(era, DataId(id), &whole_bytes(id))
+                        .expect("decodes");
+                    let mut kept = whole.clone();
+                    empyrean_dat::file_types::render_data::strip_environment(&mut kept);
+                    env_whole += env(&whole);
+                    env_kept += env(&kept);
+                }
+                _ => {}
+            }
+        }
+        eprintln!(
+            "the whole portal dat: GfxObj {gfx_whole} -> {gfx_kept} bytes, Environment \
+             {env_whole} -> {env_kept} bytes"
+        );
     }
 }

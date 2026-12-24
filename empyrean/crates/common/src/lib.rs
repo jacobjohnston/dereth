@@ -49,6 +49,7 @@ pub mod extensions;
 pub mod federation_configuration;
 pub mod game_configuration;
 pub mod json;
+pub mod log_file;
 pub mod master_configuration;
 pub mod math;
 pub mod network_settings;

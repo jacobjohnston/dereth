@@ -3132,6 +3132,7 @@ name = "empyrean-content"
 version = "0.6.3"
 dependencies = [
  "blake3",
+ "dereth-world-places",
  "empyrean-common",
  "empyrean-entity",
  "empyrean-store",
@@ -3338,6 +3339,7 @@ dependencies = [
  "dereth-client-runtime",
  "dereth-dat",
  "dereth-landscape",
+ "dereth-navigation",
  "dereth-network-protocol",
  "dereth-pack",
  "dereth-physics",
@@ -3347,6 +3349,7 @@ dependencies = [
  "dereth-scenery",
  "dereth-terrain",
  "dereth-world-data",
+ "dereth-world-places",
  "empyrean-common",
  "empyrean-content",
  "empyrean-dat",
@@ -3360,6 +3363,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "ureq",
  "zlib-rs",
 ]
 

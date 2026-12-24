@@ -1,8 +1,9 @@
 # The built-in archetypes. Each is what a player of that kind chose: the innate split (Strength,
 # Endurance, Coordination, Quickness, Focus, Self; 330 points, each 10 to 100), the skills to
 # specialize and train, most wanted first, and how the experience is shared. A skill is the data
-# files' name, spaces and case aside; `A|B` is A where the files have it, else B. An archetype
-# whose specialized skills the files lack is not offered.
+# files' name, spaces and case aside; `A|B` is A where the files have it, else B (a world whose era
+# limits new characters' skills keeps only those it allows). An archetype whose specialized
+# skills the files lack is not offered.
 #
 # The weights are ranks: a target of weight 70 gains 70 ranks for every 100 its archetype's main
 # skill gains, until it reaches its cap. They are the ranks players of each kind had at the end of
@@ -58,7 +59,7 @@ Jump = 28
 id = "melee-two-handed"
 name = "Melee (Two Handed)"
 innate = [100, 10, 100, 100, 10, 10]
-specialized = ["TwoHandedCombat", "MeleeDefense"]
+specialized = ["TwoHandedCombat|Spear", "MeleeDefense"]
 trained = [
     "ItemEnchantment",
     "ManaConversion",
@@ -71,7 +72,7 @@ trained = [
 other = 0
 
 [archetype.weights]
-TwoHandedCombat = 100
+"TwoHandedCombat|Spear" = 100
 MeleeDefense = 89
 Strength = 76
 Coordination = 74
@@ -98,7 +99,7 @@ Jump = 28
 id = "melee-light"
 name = "Melee (Light Weapons)"
 innate = [100, 10, 100, 100, 10, 10]
-specialized = ["LightWeapons", "MeleeDefense"]
+specialized = ["LightWeapons|Mace", "MeleeDefense"]
 trained = [
     "Healing",
     "ItemEnchantment",
@@ -112,7 +113,7 @@ trained = [
 other = 0
 
 [archetype.weights]
-LightWeapons = 100
+"LightWeapons|Mace" = 100
 MeleeDefense = 89
 Strength = 76
 Coordination = 74
@@ -140,7 +141,7 @@ Jump = 28
 id = "melee-finesse"
 name = "Melee (Finesse Weapons)"
 innate = [10, 10, 100, 100, 100, 10]
-specialized = ["FinesseWeapons", "MeleeDefense"]
+specialized = ["FinesseWeapons|Dagger", "MeleeDefense"]
 trained = [
     "ItemEnchantment",
     "Healing",
@@ -154,7 +155,7 @@ trained = [
 other = 0
 
 [archetype.weights]
-FinesseWeapons = 100
+"FinesseWeapons|Dagger" = 100
 MeleeDefense = 89
 Strength = 76
 Coordination = 74
@@ -182,7 +183,7 @@ Jump = 28
 id = "dual-wield"
 name = "Dual Wield (Heavy Weapons)"
 innate = [100, 40, 100, 50, 20, 20]
-specialized = ["HeavyWeapons", "DualWield", "MeleeDefense"]
+specialized = ["HeavyWeapons|Sword", "DualWield", "MeleeDefense"]
 trained = [
     "ItemEnchantment",
     "Healing",
@@ -196,7 +197,7 @@ trained = [
 other = 0
 
 [archetype.weights]
-HeavyWeapons = 100
+"HeavyWeapons|Sword" = 100
 MeleeDefense = 89
 DualWield = 70
 Strength = 76
@@ -225,7 +226,7 @@ Jump = 28
 id = "sword-and-board"
 name = "Heavy Weapons and Shield"
 innate = [100, 10, 100, 10, 100, 10]
-specialized = ["HeavyWeapons", "Shield", "MeleeDefense"]
+specialized = ["HeavyWeapons|Sword", "Shield", "MeleeDefense"]
 trained = [
     "ItemEnchantment",
     "ManaConversion",
@@ -239,7 +240,7 @@ trained = [
 other = 0
 
 [archetype.weights]
-HeavyWeapons = 100
+"HeavyWeapons|Sword" = 100
 MeleeDefense = 89
 Shield = 67
 Strength = 76

@@ -15,6 +15,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 ## Unreleased
 - `set-characterplus <character> [on|off]` puts the + before a character's name, or takes it away.
 - Worlds that publish their places also publish map marks at `/marks`: houses, dungeons and what they hold, and where creatures spawn.
+- The messages only Pyreal reads (AI fellows, Advocate waypoints and journal notes) now share one message type with a version, so a world can tell an older Pyreal to update.
 
 ## 0.6.3 (2026-12-24)
 

@@ -27,6 +27,7 @@
 //! [`world_objects`].
 
 pub mod ace_loot_rows;
+pub mod ai_players;
 pub mod dispatch;
 pub mod federation;
 pub mod loot_pools;
@@ -44,5 +45,6 @@ pub mod factories;
 pub mod managers;
 pub mod network;
 pub mod physics;
+pub mod py;
 pub mod world_objects;
 // @scaffold-mods end

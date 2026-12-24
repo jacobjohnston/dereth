@@ -1832,6 +1832,21 @@ pub fn holds_player(w: &mut World, id: LandblockId) -> bool {
     !lb(w, id).players.is_empty()
 }
 
+/// Not ACE: whether the landblock holds a player who keeps it awake, not only Advocates standing
+/// still ([`crate::ai_players::advocates::resting`]).
+pub fn holds_waking_player(w: &World, id: LandblockId) -> bool {
+    lb(w, id)
+        .players
+        .iter()
+        .any(|&p| !crate::ai_players::advocates::resting(w, p))
+}
+
+/// Not ACE: keeps the landblock loaded another unload interval without waking it.
+pub fn keep_loaded(w: &mut World, id: LandblockId) {
+    let now = w.now.utc;
+    lb_mut(w, id).last_active_time = now;
+}
+
 // ACE: Landblock.Unload
 /// Handles the cleanup process for a landblock. Called by `LandblockManager`.
 pub fn unload(w: &mut World, id: LandblockId) {

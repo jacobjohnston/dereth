@@ -233,10 +233,15 @@ pub fn all_of<M: Message>(messages: &[IncomingMessage]) -> Vec<M> {
         .iter()
         .filter_map(|m| {
             if m.opcode == op && op != proto::OrderedEventHeader::MAGIC {
-                return Some(
-                    proto::read_body_padded::<M>(&m.body)
-                        .unwrap_or_else(|e| panic!("0x{op:04X} decodes: {e:?}")),
-                );
+                return match proto::read_body_padded::<M>(&m.body) {
+                    Ok(v) => Some(v),
+                    // Not ACE: Py messages share one opcode; another sub-opcode is another message.
+                    Err(proto::MessageError::InvalidValue {
+                        field: "sub-opcode",
+                        ..
+                    }) => None,
+                    Err(e) => panic!("0x{op:04X} decodes: {e:?}"),
+                };
             }
             if m.opcode != proto::OrderedEventHeader::MAGIC {
                 return None;

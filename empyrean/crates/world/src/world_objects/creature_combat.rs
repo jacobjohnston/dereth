@@ -1513,6 +1513,11 @@ pub fn alert_monster(w: &mut World, this: ObjectGuid, monster: ObjectGuid) -> bo
         return false;
     }
 
+    // Not ACE's: an AI Player just come into the world alerts no monster.
+    if crate::ai_players::untouchable(w, this.full()) {
+        return false;
+    }
+
     // ensure monster is currently in idle state to wake up,
     // and it has no tolerance to players running nearby
     // TODO: investigate usage for tolerance

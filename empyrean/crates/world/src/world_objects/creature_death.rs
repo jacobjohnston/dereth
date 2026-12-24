@@ -882,7 +882,11 @@ pub fn create_corpse(
             generate_treasure_olthoi(w, this, killer, corpse);
         }
 
-        if let Some(k) = killer.filter(|k| k.is_player() && !k.is_olthoi_player) {
+        if let Some(k) = killer.filter(|k| {
+            k.is_player()
+                && !k.is_olthoi_player
+                && !crate::ai_players::is_ai_player(w, k.guid.full())
+        }) {
             let level = obj(w, this).level();
             if level.is_some_and(|l| l >= 100) {
                 obj_mut(w, this).set_can_generate_rare(true);
@@ -915,6 +919,15 @@ pub fn create_corpse(
     physics_obj_copy_velocity(w, this, corpse);
 
     dispatch::enter_world::enter_world(w, corpse);
+
+    // Not ACE: an AI Player loots what it kills.
+    if let Some(k) = killer.filter(|_| !player) {
+        let what = (
+            crate::world_objects::world_object::world_object_name(w, this).unwrap_or_default(),
+            obj(w, this).get_property(PropertyInt::Level).unwrap_or(0),
+        );
+        crate::ai_players::killed(w, k.guid, corpse, what);
+    }
 
     if player {
         let spawned = w.objects.get(corpse).is_some_and(|c| c.phys.is_some());
@@ -969,6 +982,11 @@ fn generate_treasure(
     corpse: Option<ObjectGuid>,
 ) -> Vec<ObjectGuid> {
     let mut dropped_items = Vec::new();
+
+    // Not ACE: what an AI Player far above the player it is with kills drops nothing.
+    if killer.is_some_and(|k| crate::ai_players::over_levelled(w, k.guid)) {
+        return dropped_items;
+    }
 
     // create death treasure from loot generation factory
     if let Some(death_treasure) = death_treasure(w, this) {

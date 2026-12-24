@@ -5463,6 +5463,17 @@ pub static DIVERGENCES: &[Divergence] = &[
                 `empyrean-server::all::status::portal_table::the_places_are_served_and_the_status_document_names_both_documents`",
     },
     Divergence {
+        id: "V-monster-wander",
+        kind: "arch",
+        headline: "A local option, off by default (`monster_wander`): idle monsters walk round \
+                   their spawn, a group sending out one scout at a time that calls the rest when \
+                   it finds a player. Neither ACE's nor retail's.",
+        tests: "`empyrean-world::all::monsters::monster_wander::with_the_option_off_an_idle_monster_never_leaves_home`, \
+                `empyrean-world::all::monsters::monster_wander::a_lone_monster_walks_out_and_back_within_its_radius_and_pauses_between`, \
+                `empyrean-world::all::monsters::monster_wander::a_group_sends_out_one_scout_at_a_time_and_the_rest_stay_home`, \
+                `empyrean-world::all::monsters::monster_wander::a_scout_calls_its_group_which_comes_and_attacks_the_player`",
+    },
+    Divergence {
         id: "V-only-changed-settings-are-stored",
         kind: "fix",
         headline: "A shard stores only the server properties an operator changed, so the rest \

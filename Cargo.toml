@@ -218,6 +218,8 @@ members = [
     "empyrean/import",
     "empyrean/relay",
     "empyrean/testkit",
+    # The headless simulation server a client in another process drives over a pipe.
+    "empyrean/sim",
     # network/: the Dereth Network, the link between worlds: its protocol (MIT), a world's end of
     # the link (MIT), its hub (AGPL-3.0-only, `network/hub/LICENSE`) and its conformance suite
     # (MIT). Self-contained so that it can become a repository of its own: its crates name their

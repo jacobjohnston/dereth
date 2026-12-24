@@ -1,0 +1,32 @@
+[package]
+name = "empyrean-sim"
+description = "A headless simulation server: a whole world on a virtual clock, stepped by a client in another process over a pipe, with the retail wire's datagrams carried as they are."
+version = "0.6.3" # Empyrean's own version, shared by every empyrean-* crate (not the workspace's)
+edition.workspace = true
+rust-version.workspace = true
+license = "AGPL-3.0-only"
+publish.workspace = true
+
+[[bin]]
+name = "empyrean-sim"
+path = "src/main.rs"
+
+[dependencies]
+empyrean-testkit.workspace = true
+empyrean-command.workspace = true
+empyrean-world.workspace = true
+empyrean-store.workspace = true
+empyrean-entity.workspace = true
+empyrean-content.workspace = true
+empyrean-dat.workspace = true
+empyrean-common.workspace = true
+empyrean-net.workspace = true
+serde_json.workspace = true
+log.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+cast_possible_truncation = "warn"

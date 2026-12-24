@@ -499,6 +499,11 @@ min_character_age_seconds = 0
 # Seconds an AI Player stays once no real player is within 6 km.
 leave_after_seconds = 300
 
+# default: 60 (Empyrean only)
+# Seconds after the last real player goes offline that every AI Player but the
+# Advocates leaves.
+leave_when_empty_seconds = 60
+
 # default: 150 (Empyrean only)
 # The most AI Players in the world at once.
 max_total = 150

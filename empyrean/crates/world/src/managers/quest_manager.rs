@@ -837,33 +837,39 @@ pub fn handle_solve_error(w: &mut World, owner: &QuestOwner<'_>, quest_name: &st
     };
 
     let session = session_of(w, player);
-    if is_max_solves(w, owner, quest_name) {
-        let error = save_failed_event(
-            w,
-            player,
-            0,
-            WeenieError::YouHaveSolvedThisQuestTooManyTimes,
-        );
-        let text = game_message_system_chat(
-            "You have solved this quest too many times!",
-            ChatMessageType::Broadcast,
-        );
-        enqueue_send_many(w, session, [text, error]);
-    } else {
-        let error = save_failed_event(w, player, 0, WeenieError::YouHaveSolvedThisQuestTooRecently);
-        let text = game_message_system_chat(
-            "You have solved this quest too recently!",
-            ChatMessageType::Broadcast,
-        );
+    let (e, lines) = solve_error(w, owner, quest_name);
+    let error = save_failed_event(w, player, 0, e);
+    let mut msgs: Vec<_> = lines
+        .iter()
+        .map(|l| game_message_system_chat(l, ChatMessageType::Broadcast))
+        .collect();
+    msgs.push(error);
+    enqueue_send_many(w, session, msgs);
+}
 
+/// Not ACE's: [`handle_solve_error`]'s error and lines, without sending them.
+#[must_use]
+pub fn solve_error(
+    w: &World,
+    owner: &QuestOwner<'_>,
+    quest_name: &str,
+) -> (WeenieError, Vec<String>) {
+    if is_max_solves(w, owner, quest_name) {
+        (
+            WeenieError::YouHaveSolvedThisQuestTooManyTimes,
+            vec!["You have solved this quest too many times!".to_owned()],
+        )
+    } else {
         let remain_str = empyrean_common::extensions::time_span_extensions::get_friendly_string(
             get_next_solve_time(w, owner, quest_name),
         );
-        let remain = game_message_system_chat(
-            &format!("You may complete this quest again in {remain_str}."),
-            ChatMessageType::Broadcast,
-        );
-        enqueue_send_many(w, session, [text, remain, error]);
+        (
+            WeenieError::YouHaveSolvedThisQuestTooRecently,
+            vec![
+                "You have solved this quest too recently!".to_owned(),
+                format!("You may complete this quest again in {remain_str}."),
+            ],
+        )
     }
 }
 

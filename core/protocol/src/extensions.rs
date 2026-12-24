@@ -21,6 +21,8 @@
 //! - [`DAMAGE_DEALT`]: the server sends [`DamageDealt`], one record per hit the player dealt, took
 //!   or their combat pet dealt or took, once a world tick, so a client can put each number on the
 //!   right body.
+//! - [`LOOT_ALL`]: the client sends [`LootAll`] to take everything it may from an open corpse or
+//!   chest in one walk and one pickup, and the server answers with [`LootAllResult`].
 
 use crate::archive::{Reader, Writer};
 use crate::error::MessageError;
@@ -57,6 +59,10 @@ pub mod sub {
     pub const HEALTH_WATCH: u16 = 0x0009;
     /// [`super::DamageDealt`], server to client.
     pub const DAMAGE_DEALT: u16 = 0x000A;
+    /// [`super::LootAll`], client to server.
+    pub const LOOT_ALL: u16 = 0x000B;
+    /// [`super::LootAllResult`], server to client.
+    pub const LOOT_ALL_RESULT: u16 = 0x000C;
 }
 
 /// A message behind [`Opcode::PY`]: its sub-opcode and its body after the flags word.
@@ -110,7 +116,9 @@ py_messages!(
     CharacterLooks,
     Healths,
     HealthWatch,
-    DamageDealt
+    DamageDealt,
+    LootAll,
+    LootAllResult
 );
 
 /// Py `0x0000` Version (both directions): the newest Py protocol the sender speaks and the oldest
@@ -165,6 +173,8 @@ pub const CHARACTER_LOOKS: &str = "character_looks";
 pub const HEALTH_BARS: &str = "health_bars";
 /// The damage dealt extension.
 pub const DAMAGE_DEALT: &str = "damage_dealt";
+/// The Loot All extension.
+pub const LOOT_ALL: &str = "loot_all";
 
 /// Py `0x0001` Extensions (both directions): extensions by name. From the client, those it
 /// knows; from the server, those of them it has.
@@ -603,6 +613,141 @@ impl PyMessage for DamageDealt {
     }
 }
 
+/// Py `0x000B` LootAll (client to server): take from `container`, an open corpse or chest, the
+/// listed items, or everything when the list is empty. `flags` has no bits yet. A reader ignores
+/// bytes after the list, so later fields go after it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct LootAll {
+    pub request_id: u32,
+    pub container: u32,
+    pub flags: u32,
+    pub items: Vec<u32>,
+}
+
+impl PyMessage for LootAll {
+    const SUB: u16 = sub::LOOT_ALL;
+
+    fn read_py(r: &mut Reader<'_>) -> Result<Self, MessageError> {
+        let request_id = r.u32()?;
+        let container = r.u32()?;
+        let flags = r.u32()?;
+        let items = r.packed_list(Reader::u32)?;
+        let _later = r.rest();
+        Ok(Self {
+            request_id,
+            container,
+            flags,
+            items,
+        })
+    }
+
+    fn write_py(&self, w: &mut Writer) -> Result<(), MessageError> {
+        w.u32(self.request_id);
+        w.u32(self.container);
+        w.u32(self.flags);
+        w.packed_list(&self.items, |w, i| {
+            w.u32(*i);
+            Ok(())
+        })
+    }
+}
+
+/// Why a Loot All ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct LootAllEnd(pub u32);
+
+impl LootAllEnd {
+    /// Everything that could be taken was.
+    pub const DONE: Self = Self(0);
+    /// An item had no room in the packs.
+    pub const PACK_FULL: Self = Self(1);
+    /// An item was too heavy to carry.
+    pub const OVERLOADED: Self = Self(2);
+    /// The container was not open to this player, or closed partway.
+    pub const CLOSED: Self = Self(3);
+    /// The player was busy, so nothing was taken.
+    pub const BUSY: Self = Self(4);
+    /// The walk or the pickup was cut short.
+    pub const CANCELLED: Self = Self(5);
+}
+
+/// One item a Loot All took: what moved, where to, and how many (a merge names the stack it
+/// joined and the amount it gave).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct LootTaken {
+    pub item: u32,
+    pub into: u32,
+    pub amount: u32,
+}
+
+/// One item a Loot All left: the `WeenieError` a single take would have given and its text.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct LootRefused {
+    pub item: u32,
+    pub weenie_error: u32,
+    pub text: String,
+}
+
+/// Py `0x000C` LootAllResult (server to client): the answer to one [`LootAll`]. A reader ignores
+/// bytes after the refused list, so later fields go after it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct LootAllResult {
+    pub request_id: u32,
+    pub container: u32,
+    pub end: LootAllEnd,
+    pub taken: Vec<LootTaken>,
+    pub refused: Vec<LootRefused>,
+}
+
+impl PyMessage for LootAllResult {
+    const SUB: u16 = sub::LOOT_ALL_RESULT;
+
+    fn read_py(r: &mut Reader<'_>) -> Result<Self, MessageError> {
+        let request_id = r.u32()?;
+        let container = r.u32()?;
+        let end = LootAllEnd(r.u32()?);
+        let taken = r.packed_list(|r| {
+            Ok(LootTaken {
+                item: r.u32()?,
+                into: r.u32()?,
+                amount: r.u32()?,
+            })
+        })?;
+        let refused = r.packed_list(|r| {
+            Ok(LootRefused {
+                item: r.u32()?,
+                weenie_error: r.u32()?,
+                text: r.pstring()?,
+            })
+        })?;
+        let _later = r.rest();
+        Ok(Self {
+            request_id,
+            container,
+            end,
+            taken,
+            refused,
+        })
+    }
+
+    fn write_py(&self, w: &mut Writer) -> Result<(), MessageError> {
+        w.u32(self.request_id);
+        w.u32(self.container);
+        w.u32(self.end.0);
+        w.packed_list(&self.taken, |w, t| {
+            w.u32(t.item);
+            w.u32(t.into);
+            w.u32(t.amount);
+            Ok(())
+        })?;
+        w.packed_list(&self.refused, |w, f| {
+            w.u32(f.item);
+            w.u32(f.weenie_error);
+            w.pstring(&f.text)
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -841,6 +986,54 @@ mod tests {
         ));
     }
 
+    /// A fixture number, decimal or `0x` hex.
+    fn num(s: &str) -> u32 {
+        s.strip_prefix("0x").map_or_else(
+            || s.parse().unwrap(),
+            |h| u32::from_str_radix(h, 16).unwrap(),
+        )
+    }
+
+    /// A fixture list joined by `sep`, `-` when empty.
+    fn list(s: &str, sep: char) -> Vec<&str> {
+        if s == "-" {
+            Vec::new()
+        } else {
+            s.split(sep).collect()
+        }
+    }
+
+    #[test]
+    fn loot_all_and_its_result_read_back_as_written() {
+        round_trip(
+            &LootAll {
+                request_id: 3,
+                container: 0x8000_0100,
+                flags: 0,
+                items: vec![0x8000_0101],
+            },
+            sub::LOOT_ALL,
+        );
+        round_trip(
+            &LootAllResult {
+                request_id: 3,
+                container: 0x8000_0100,
+                end: LootAllEnd::OVERLOADED,
+                taken: vec![LootTaken {
+                    item: 0x8000_0101,
+                    into: 0x5000_0001,
+                    amount: 1,
+                }],
+                refused: vec![LootRefused {
+                    item: 0x8000_0102,
+                    weenie_error: 0,
+                    text: "You are too encumbered to carry that!".to_owned(),
+                }],
+            },
+            sub::LOOT_ALL_RESULT,
+        );
+    }
+
     /// `tests/fixtures/py_messages.txt`, the bytes both repositories test against.
     #[test]
     fn the_shared_fixture_reads_and_writes_as_its_lines_say() {
@@ -956,6 +1149,62 @@ mod tests {
                         let plain = blob[6..8] == [0, 0] && blob.len() == 12 + 24 * want.len();
                         if plain {
                             assert_eq!(write_blob(&d).unwrap(), blob, "{name}");
+                        }
+                    }
+                }
+                "loot_all" => {
+                    let got = read_body::<LootAll>(body);
+                    assert_eq!(got.is_ok(), ok, "{name}");
+                    if let Ok(m) = got {
+                        let f: Vec<&str> = fields.split(',').collect();
+                        let want = LootAll {
+                            request_id: num(f[0]),
+                            container: num(f[1]),
+                            flags: num(f[2]),
+                            items: list(f[3], '+').iter().map(|i| num(i)).collect(),
+                        };
+                        assert_eq!(m, want, "{name}");
+                        if !name.starts_with("a_later") {
+                            assert_eq!(write_blob(&m).unwrap(), blob, "{name}");
+                        }
+                    }
+                }
+                "loot_all_result" => {
+                    let got = read_body::<LootAllResult>(body);
+                    assert_eq!(got.is_ok(), ok, "{name}");
+                    if let Ok(m) = got {
+                        let parts: Vec<&str> = fields.split(';').collect();
+                        let f: Vec<&str> = parts[0].split(',').collect();
+                        let want = LootAllResult {
+                            request_id: num(f[0]),
+                            container: num(f[1]),
+                            end: LootAllEnd(num(f[2])),
+                            taken: list(parts[1], '|')
+                                .iter()
+                                .map(|t| {
+                                    let t: Vec<&str> = t.split('/').collect();
+                                    LootTaken {
+                                        item: num(t[0]),
+                                        into: num(t[1]),
+                                        amount: num(t[2]),
+                                    }
+                                })
+                                .collect(),
+                            refused: list(parts[2], '|')
+                                .iter()
+                                .map(|r| {
+                                    let r: Vec<&str> = r.splitn(3, '/').collect();
+                                    LootRefused {
+                                        item: num(r[0]),
+                                        weenie_error: num(r[1]),
+                                        text: r[2].to_owned(),
+                                    }
+                                })
+                                .collect(),
+                        };
+                        assert_eq!(m, want, "{name}");
+                        if !name.starts_with("a_later") {
+                            assert_eq!(write_blob(&m).unwrap(), blob, "{name}");
                         }
                     }
                 }

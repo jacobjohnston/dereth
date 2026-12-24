@@ -28,6 +28,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 - Pyreal clients are sent how each character on the account looks at character select, so every character shows there, including ones never played in Pyreal.
 - Pyreal clients are sent the health of every creature, player and pet they can see, so health bars stay current over all of them.
 - Pyreal clients are sent each hit their character or combat pet deals or takes, with its target, so damage numbers show on the right creature, including the killing blow.
+- Pyreal clients can loot everything from a corpse or chest in one request, with one walk and one pickup, by the same rules as taking each item.
 
 ## 0.6.3 (2026-12-24)
 

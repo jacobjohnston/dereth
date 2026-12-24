@@ -16,6 +16,8 @@
 //!   seconds.
 //! - [`CHARACTER_LOOKS`]: the server sends [`CharacterLooks`], how each listed character looks,
 //!   at character select, so a client can show characters it has never seen in the world.
+//! - [`HEALTH_BARS`]: the server sends [`Healths`], the health share of the creatures the client
+//!   knows, when they change; the client may stop them with [`HealthWatch`].
 
 use crate::archive::{Reader, Writer};
 use crate::error::MessageError;
@@ -46,6 +48,10 @@ pub mod sub {
     pub const AUTOMATION_STATUS: u16 = 0x0006;
     /// Character looks, server to client.
     pub const CHARACTER_LOOKS: u16 = 0x0007;
+    /// [`super::Healths`], server to client.
+    pub const HEALTHS: u16 = 0x0008;
+    /// [`super::HealthWatch`], client to server.
+    pub const HEALTH_WATCH: u16 = 0x0009;
 }
 
 /// A message behind [`Opcode::PY`]: its sub-opcode and its body after the flags word.
@@ -96,7 +102,9 @@ py_messages!(
     Waypoint,
     JournalEntry,
     AutomationStatus,
-    CharacterLooks
+    CharacterLooks,
+    Healths,
+    HealthWatch
 );
 
 /// Py `0x0000` Version (both directions): the newest Py protocol the sender speaks and the oldest
@@ -147,6 +155,8 @@ pub const ADVOCATE_OFFERS: &str = "advocate_offers";
 pub const AUTOMATION_STATUS: &str = "automation_status";
 /// The character looks extension.
 pub const CHARACTER_LOOKS: &str = "character_looks";
+/// The health bars extension.
+pub const HEALTH_BARS: &str = "health_bars";
 
 /// Py `0x0001` Extensions (both directions): extensions by name. From the client, those it
 /// knows; from the server, those of them it has.
@@ -423,6 +433,79 @@ impl PyMessage for CharacterLooks {
     }
 }
 
+/// One creature in [`Healths`]: its id and its health as a share of its most, from 0 to 1, as
+/// UpdateHealth `0x01C0` gives it.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Health {
+    pub guid: u32,
+    pub share: f32,
+}
+
+/// Py `0x0008` Healths (server to client): the health share of creatures the client knows. A full
+/// snapshot lists every one the server counts; otherwise only those that changed. A reader ignores
+/// flag bits and bytes after the list it doesn't know, so later fields go after it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Healths {
+    pub full: bool,
+    pub healths: Vec<Health>,
+}
+
+impl Healths {
+    /// The flag bit for [`Self::full`].
+    pub const FULL: u32 = 1;
+}
+
+impl PyMessage for Healths {
+    const SUB: u16 = sub::HEALTHS;
+
+    fn read_py(r: &mut Reader<'_>) -> Result<Self, MessageError> {
+        let flags = r.u32()?;
+        let healths = r.packed_list(|r| {
+            Ok(Health {
+                guid: r.u32()?,
+                share: r.f32()?,
+            })
+        })?;
+        let _later = r.rest();
+        Ok(Self {
+            full: flags & Self::FULL != 0,
+            healths,
+        })
+    }
+
+    fn write_py(&self, w: &mut Writer) -> Result<(), MessageError> {
+        w.u32(if self.full { Self::FULL } else { 0 });
+        w.packed_list(&self.healths, |w, h| {
+            w.u32(h.guid);
+            w.f32(h.share);
+            Ok(())
+        })
+    }
+}
+
+/// Py `0x0009` HealthWatch (client to server): whether the client wants [`Healths`]; on until it
+/// says otherwise. A reader ignores bytes after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct HealthWatch {
+    /// 0 for off; anything else for on.
+    pub on: u32,
+}
+
+impl PyMessage for HealthWatch {
+    const SUB: u16 = sub::HEALTH_WATCH;
+
+    fn read_py(r: &mut Reader<'_>) -> Result<Self, MessageError> {
+        let on = r.u32()?;
+        let _later = r.rest();
+        Ok(Self { on })
+    }
+
+    fn write_py(&self, w: &mut Writer) -> Result<(), MessageError> {
+        w.u32(self.on);
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -510,6 +593,23 @@ mod tests {
             },
             sub::CHARACTER_LOOKS,
         );
+        round_trip(
+            &Healths {
+                full: true,
+                healths: vec![
+                    Health {
+                        guid: 0x8000_0100,
+                        share: 0.25,
+                    },
+                    Health {
+                        guid: 0x5000_0002,
+                        share: 1.0,
+                    },
+                ],
+            },
+            sub::HEALTHS,
+        );
+        round_trip(&HealthWatch { on: 0 }, sub::HEALTH_WATCH);
     }
 
     /// One line of the byte fixture both Pyreal and Empyrean test against.
@@ -675,6 +775,41 @@ mod tests {
                         };
                         assert_eq!(e.names, want, "{name}");
                         assert_eq!(write_blob(&e).unwrap(), blob, "{name}");
+                    }
+                }
+                "healths" => {
+                    let got = read_body::<Healths>(body);
+                    assert_eq!(got.is_ok(), ok, "{name}");
+                    if let Ok(h) = got {
+                        let (full, list) = fields.split_once(';').unwrap();
+                        assert_eq!(h.full, full == "full", "{name}");
+                        let want: Vec<Health> = if list == "-" {
+                            Vec::new()
+                        } else {
+                            list.split(',')
+                                .map(|e| {
+                                    let (g, s) = e.split_once('=').unwrap();
+                                    Health {
+                                        guid: u32::from_str_radix(g, 16).unwrap(),
+                                        share: s.parse().unwrap(),
+                                    }
+                                })
+                                .collect()
+                        };
+                        assert_eq!(h.healths, want, "{name}");
+                        if !name.starts_with("a_later") {
+                            assert_eq!(write_blob(&h).unwrap(), blob, "{name}");
+                        }
+                    }
+                }
+                "health_watch" => {
+                    let got = read_body::<HealthWatch>(body);
+                    assert_eq!(got.is_ok(), ok, "{name}");
+                    if let Ok(h) = got {
+                        assert_eq!(h.on, fields.parse::<u32>().unwrap(), "{name}");
+                        if !name.starts_with("a_later") {
+                            assert_eq!(write_blob(&h).unwrap(), blob, "{name}");
+                        }
                     }
                 }
                 other => panic!("unknown kind {other}"),

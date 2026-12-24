@@ -130,6 +130,8 @@ pub struct World {
     pub served_layer: Option<crate::managers::world_starts::ServedLayer>,
     /// Not ACE: the AI Players (see `crate::ai_players`).
     pub ai_players: crate::ai_players::AiPlayersState,
+    /// Not ACE: the health bars extension (see `crate::health_bars`).
+    pub health_bars: crate::health_bars::HealthBarsState,
 }
 
 /// `DatabaseManager.Authentication` and `DatabaseManager.AutoPromoteNextAccountToAdmin`.
@@ -234,6 +236,7 @@ impl World {
             dungeons_by_cells: false,
             served_layer: None,
             ai_players: crate::ai_players::AiPlayersState::default(),
+            health_bars: crate::health_bars::HealthBarsState::default(),
         }
     }
 }

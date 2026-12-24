@@ -422,6 +422,8 @@ pub fn on_target_deselected(w: &mut World, this: ObjectGuid, player: ObjectGuid)
 // ACE: Creature.OnHealthUpdate
 /// Called when a creature's health changes: each player that has it selected gets its health.
 pub fn on_health_update(w: &mut World, this: ObjectGuid) {
+    // Not ACE: clients with the health bars extension get it too.
+    crate::health_bars::changed(w, this);
     let Some(c) = w.objects.get(this).and_then(|o| o.creature.as_ref()) else {
         return;
     };

@@ -1451,7 +1451,19 @@ fn add_world_object_internal(w: &mut World, id: LandblockId, wo: ObjectGuid) -> 
                 // Some generators will fail random spawns if they're circumference spans over water or cliff edges
                 log::debug!("AddWorldObjectInternal: couldn't spawn generator 0x{wo}:{name}");
             } else if no_projectile_target && !is_spell_projectile {
-                log::warn!("AddWorldObjectInternal: couldn't spawn 0x{wo}:{name}");
+                // Not ACE: says when its cell is missing from the dats (world data of another
+                // dat version).
+                let cell = w
+                    .objects
+                    .get(wo)
+                    .and_then(|o| o.location())
+                    .map(|l| l.cell());
+                match cell.filter(|c| phys_ext::get_landcell_loading(w, *c).is_none()) {
+                    Some(c) => log::warn!(
+                        "AddWorldObjectInternal: couldn't spawn 0x{wo}:{name}: its cell 0x{c:08X} is not in the dats"
+                    ),
+                    None => log::warn!("AddWorldObjectInternal: couldn't spawn 0x{wo}:{name}"),
+                }
             }
 
             return false;

@@ -982,6 +982,10 @@ pub fn root_house(w: &mut World, this: ObjectGuid) -> Option<ObjectGuid> {
 #[must_use]
 pub fn root_house_ref(w: &World, this: ObjectGuid) -> ObjectGuid {
     let root_guid = root_guid_ref(w, this);
+    // Its own root (not a basement): it answers, even before its landblock lists it.
+    if root_guid == this {
+        return this;
+    }
     let landblock_id = landblock_id_of_house_guid(root_guid.full());
     if landblock_manager::is_loaded(w, landblock_id) {
         if let Some(h) = landblock_house(w, landblock_id, root_guid) {

@@ -974,10 +974,31 @@ pub fn root_house(w: &mut World, this: ObjectGuid) -> Option<ObjectGuid> {
     landblock_house(w, landblock_id, root_guid)
 }
 
+/// `RootHouse` for a caller with a `&mut World`: as [`root_house`], loading the root's offline
+/// copy only when the world has the root's instance (ACE throws without one), else
+/// [`root_house_ref`].
+#[must_use]
+pub fn root_house_or_self(w: &mut World, this: ObjectGuid) -> ObjectGuid {
+    let root_guid = root_guid(w, this);
+    let landblock_id = landblock_id_of_house_guid(root_guid.full());
+    let known = landblock_manager::is_loaded(w, landblock_id)
+        || is_house(w, root_guid)
+        || w.content
+            .get_cached_instances_by_landblock(landblock_id.landblock())
+            .iter()
+            .any(|i| i.guid == root_guid.full());
+    if known {
+        if let Some(h) = root_house(w, this).filter(|&h| is_house(w, h)) {
+            return h;
+        }
+    }
+    root_house_ref(w, this)
+}
+
 /// `RootHouse` where only a `&World` is at hand (the object serialisers): the loaded root, or its
-/// offline copy.
+/// offline copy (a basement's landblock loads it with the basement).
 ///
-/// When neither is in the store ACE loads a copy; here the house itself answers (logged).
+/// When neither is in the store ACE loads a copy; here the house itself answers (logged once).
 // DIVERGE: RootHouse from the object serialisers (&World) cannot load an offline copy; an unloaded root with no copy in the store is answered by the house itself.
 #[must_use]
 pub fn root_house_ref(w: &World, this: ObjectGuid) -> ObjectGuid {
@@ -994,9 +1015,19 @@ pub fn root_house_ref(w: &World, this: ObjectGuid) -> ObjectGuid {
     } else if is_house(w, root_guid) {
         return root_guid;
     }
-    log::warn!("[HOUSE] RootHouse of 0x{this} is not in the store; the house answers for it");
+    if ROOT_MISSES_LOGGED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(this.full())
+    {
+        log::warn!("[HOUSE] RootHouse of 0x{this} is not in the store; the house answers for it");
+    }
     this
 }
+
+/// The houses [`root_house_ref`] has warned about (once each).
+static ROOT_MISSES_LOGGED: std::sync::Mutex<std::collections::BTreeSet<u32>> =
+    std::sync::Mutex::new(std::collections::BTreeSet::new());
 
 // ACE: House.RootGuid
 pub fn root_guid(w: &mut World, this: ObjectGuid) -> ObjectGuid {

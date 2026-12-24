@@ -328,7 +328,12 @@ fn server_with(alt: bool) -> TestServer {
         seed(w, "guestacct", GUEST, "Guest", 85.0, &mut []);
         seed(w, "strangeracct", STRANGER, "Stranger", 87.0, &mut []);
     };
-    let dats = empyrean_testkit::dats::with_stat_tables(FakeDats::new())
+    server_on(FakeDats::new(), setup)
+}
+
+/// [`server_with`]'s server over `dats` (the stat and skill tables added), seeded by `setup`.
+fn server_on(dats: FakeDats, setup: impl FnOnce(&mut World)) -> TestServer {
+    let dats = empyrean_testkit::dats::with_stat_tables(dats)
         .with_skill_table(sample::skill_table())
         .build()
         .expect("fake dats");
@@ -441,10 +446,14 @@ fn backdate(ts: &mut TestServer, purchase: i32, rent_due: i32) {
     );
 }
 
-fn can_move_into(ts: &TestServer, mover: u32) -> bool {
-    let barrier = WeenieObject::new(&ts.world, guid(HOUSE_GUID));
+fn can_move_into(ts: &mut TestServer, mover: u32) -> bool {
+    can_move_into_house(ts, HOUSE_GUID, mover)
+}
+
+fn can_move_into_house(ts: &mut TestServer, house: u32, mover: u32) -> bool {
+    let barrier = WeenieObject::new(&ts.world, guid(house));
     let mover = WeenieObject::new(&ts.world, guid(mover));
-    barrier.can_move_into(&ts.world, &mover)
+    barrier.can_move_into(&mut ts.world, &mover)
 }
 
 /// The whole cycle: buy, a guest and the barrier, a hooked item, the rent paid, a relog, the rent
@@ -482,7 +491,7 @@ fn buy_guest_hook_rent_relog_and_eviction() {
     );
     assert_eq!(w.objects.get(guid(HOUSE_GUID)).unwrap().house_owner(), None);
     // nobody owns it: the barrier lets anyone in
-    assert!(can_move_into(&ts, STRANGER));
+    assert!(can_move_into(&mut ts, STRANGER));
 
     // ---- buy: 100 of the 500 pyreals
     let from = mark(&ts, owner);
@@ -562,7 +571,7 @@ fn buy_guest_hook_rent_relog_and_eviction() {
 
     // ---- a guest, and the barrier
     assert!(
-        !can_move_into(&ts, GUEST),
+        !can_move_into(&mut ts, GUEST),
         "an owned, closed house fences a non-guest"
     );
     let (gfrom, sfrom) = (mark(&ts, guest), mark(&ts, stranger));
@@ -577,9 +586,12 @@ fn buy_guest_hook_rent_relog_and_eviction() {
     assert!(chat(&ts, owner, from).contains(&"Guest has been added to your guest list.".to_owned()));
     assert!(chat(&ts, guest, gfrom)
         .contains(&"Owner has added you to their house guest list.".to_owned()));
-    assert!(can_move_into(&ts, GUEST), "the guest passes the barrier");
-    assert!(!can_move_into(&ts, STRANGER), "a stranger doesn't");
-    assert!(can_move_into(&ts, OWNER));
+    assert!(
+        can_move_into(&mut ts, GUEST),
+        "the guest passes the barrier"
+    );
+    assert!(!can_move_into(&mut ts, STRANGER), "a stranger doesn't");
+    assert!(can_move_into(&mut ts, OWNER));
     // the clients near the house are told: the guest is in the table, the stranger is not
     let r: Vec<HouseUpdateRestrictions> = events(&ts, stranger, sfrom, UPDATE_RESTRICTIONS);
     let table: Vec<u32> = r
@@ -837,7 +849,7 @@ fn buy_guest_hook_rent_relog_and_eviction() {
             .open_to_everyone(),
         "and the house open"
     );
-    assert!(can_move_into(&ts, STRANGER), "unowned again");
+    assert!(can_move_into(&mut ts, STRANGER), "unowned again");
 }
 
 /// A deleted guest is left out of the access list.
@@ -904,7 +916,7 @@ fn the_barrier_stops_a_stranger_and_lets_a_guest_in() {
         },
     );
     ts.advance(0.5);
-    assert!(can_move_into(&ts, GUEST) && !can_move_into(&ts, STRANGER));
+    assert!(can_move_into(&mut ts, GUEST) && !can_move_into(&mut ts, STRANGER));
 
     phys_ext::set_cell_restriction(&mut ts.world, dereth_primitives::CellId(FENCED), HOUSE_GUID);
 
@@ -1284,4 +1296,171 @@ fn a_world_without_housing_refuses_the_cottage_and_one_without_apartments_the_re
     // February 2005 had apartments and their recalls.
     ts.world.era = EraId::Infiltration.rules();
     assert!(recalls_home(&mut ts, OWNER));
+}
+
+// ------------------------------------------------------------------ a villa's basement
+
+const VILLA: u32 = 30;
+const VILLA_SLUMLORD: u32 = 31;
+const VILLA_ID: u32 = 4321;
+/// The villa, on a landblock nobody loads, and its slumlord.
+const VILLA_GUID: u32 = 0x7101_0001;
+const VILLA_SLUMLORD_GUID: u32 = 0x7101_0002;
+/// The villa's basement house, on the landblock north of the players (cells, no buildings).
+const BASEMENT_GUID: u32 = 0x7A9B_5001;
+const BASEMENT_BLOCK: u32 = 0xA9B5_0000;
+
+/// [`server`], with the villa and its basement in the content, the basement's landblock a
+/// basement's (cells and no buildings), and the villa owned by the owner in the shard.
+fn basement_server() -> TestServer {
+    let info = empyrean_dat::file_types::LandblockInfo {
+        id: dereth_primitives::DataId(BASEMENT_BLOCK | 0xFFFE),
+        num_cells: 1,
+        objects: Vec::new(),
+        pack_mask: 0,
+        buildings: Vec::new(),
+        restrictions: None,
+    };
+    let setup = |w: &mut World| {
+        seed(w, "owneracct", OWNER, "Owner", 83.0, &mut []);
+        seed(w, "strangeracct", STRANGER, "Stranger", 87.0, &mut []);
+    };
+    let mut ts = server_on(
+        FakeDats::new().with_cell(BASEMENT_BLOCK | 0xFFFE, info),
+        setup,
+    );
+
+    let mut villa = LandblockInstance::new(VILLA_GUID, VILLA, 0x1010_0019, [80.0, 10.0, 94.0]);
+    villa.landblock_instance_link.push(LandblockInstanceLink {
+        id: 1,
+        parent_guid: VILLA_GUID,
+        child_guid: VILLA_SLUMLORD_GUID,
+        ..Default::default()
+    });
+    let content = content()
+        .weenie(
+            thing(VILLA, "housevilla4321", "Villa", WeenieType::House)
+                .with_int(PropertyInt::HouseType, HouseType::Villa.0)
+                .with_did(PropertyDataId::HouseId, VILLA_ID),
+        )
+        .weenie(
+            thing(
+                VILLA_SLUMLORD,
+                "slumlordvilla4321",
+                "Villa",
+                WeenieType::SlumLord,
+            )
+            .with_did(PropertyDataId::HouseId, VILLA_ID),
+        )
+        .landblock_instance(villa)
+        .landblock_instance(LandblockInstance {
+            is_link_child: true,
+            ..LandblockInstance::new(
+                VILLA_SLUMLORD_GUID,
+                VILLA_SLUMLORD,
+                0x1010_0019,
+                [82.0, 12.0, 94.0],
+            )
+        })
+        .landblock_instance(LandblockInstance::new(
+            BASEMENT_GUID,
+            VILLA,
+            BASEMENT_BLOCK | 0x0019,
+            [80.0, 10.0, 94.0],
+        ));
+    ts.world.content = Arc::new(content);
+    house_manager::initialize(&mut ts.world);
+
+    let w = &mut ts.world;
+    let weenie = w.content.get_cached_weenie(VILLA).unwrap();
+    let mut owned = CtorEnv::with_world(w, |env| {
+        empyrean_world::factories::world_object_factory::create_world_object(
+            env,
+            Some(weenie),
+            guid(VILLA_GUID),
+        )
+    })
+    .unwrap();
+    owned.set_property(
+        empyrean_entity::enums::PropertyInstanceId::HouseOwner,
+        OWNER,
+    );
+    w.shard.save_biota(owned.biota.clone(), None);
+    ts
+}
+
+fn villa_loaded(ts: &TestServer) -> bool {
+    empyrean_world::managers::landblock_manager::is_loaded(
+        &ts.world,
+        house::landblock_id_of_house_guid(VILLA_GUID),
+    )
+}
+
+/// A basement's barrier answers with its villa's permissions (`House.RootHouse` loads the villa's
+/// offline copy), so a stranger stays out of an owned villa's basement while the villa's
+/// landblock is not loaded, and the owner goes in.
+#[test]
+fn a_basement_barrier_answers_with_its_unloaded_villas_permissions() {
+    let mut ts = basement_server();
+    login(&mut ts, "owneracct", OWNER);
+    login(&mut ts, "strangeracct", STRANGER);
+    ts.advance(1.0);
+    assert!(!villa_loaded(&ts));
+    assert!(
+        ts.world
+            .objects
+            .get(guid(BASEMENT_GUID))
+            .is_some_and(|o| o.is_house() && o.current_landblock.is_some()),
+        "the basement's landblock loaded beside the players'"
+    );
+    // without the copy its landblock's load made, CanMoveInto loads it
+    house_manager::evict_offline_copy(&mut ts.world, guid(VILLA_GUID));
+
+    assert!(
+        !can_move_into_house(&mut ts, BASEMENT_GUID, STRANGER),
+        "a stranger stays out"
+    );
+    assert!(house_manager::is_offline_copy(&ts.world, guid(VILLA_GUID)));
+    assert!(
+        can_move_into_house(&mut ts, BASEMENT_GUID, OWNER),
+        "the owner goes in"
+    );
+}
+
+/// A basement's landblock loads its villa's offline copy with it, so the serialisers'
+/// `RootHouse` finds the villa; and a player outdoors on the next landblock moves without its
+/// barrier being asked (no move from there enters the basement's cells).
+#[test]
+fn a_basement_loads_its_villa_and_a_player_next_door_does_not_ask_its_barrier() {
+    let mut ts = basement_server();
+    login(&mut ts, "strangeracct", STRANGER);
+    ts.advance(1.0);
+    assert!(!villa_loaded(&ts));
+    assert!(house_manager::is_offline_copy(&ts.world, guid(VILLA_GUID)));
+    assert_eq!(
+        house::root_house_ref(&ts.world, guid(BASEMENT_GUID)),
+        guid(VILLA_GUID)
+    );
+
+    phys_ext::set_cell_restriction(
+        &mut ts.world,
+        dereth_primitives::CellId(BASEMENT_BLOCK | 0x0100),
+        BASEMENT_GUID,
+    );
+    house_manager::evict_offline_copy(&mut ts.world, guid(VILLA_GUID));
+    let h = phys_ext::physics_obj(&ts.world, guid(STRANGER)).expect("a body");
+    for _ in 0..20 {
+        phys_ext::set_velocity(
+            &mut ts.world,
+            h,
+            empyrean_common::dotnet::Vector3::new(1.0, 0.0, 0.0),
+            false,
+        );
+        ts.advance(0.1);
+        phys_ext::update_object(&mut ts.world, h);
+    }
+    assert!(
+        !house_manager::is_offline_copy(&ts.world, guid(VILLA_GUID)),
+        "the basement's barrier was not asked"
+    );
 }

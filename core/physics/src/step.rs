@@ -35,7 +35,7 @@ use crate::source::{LandSource, SetupGeometry};
 use crate::transition::insert::find_valid_position;
 use crate::transition::objectinfo::ObjectInfoState;
 use crate::transition::spherepath::InsertType;
-use crate::transition::{Transition, TransitionCtx, TransitionPool};
+use crate::transition::{Transition, TransitionCtx, TransitionPool, TransitionRules};
 
 /// Notices raised during a tick, drained by the gameplay layer. Physics never calls up.
 #[derive(Debug, Clone, PartialEq)]
@@ -230,6 +230,8 @@ pub struct PhysicsWorld {
     /// The host's entry-restriction answer, handed to every transition. `None` (the
     /// client's) asks the gate keepers' pushed records.
     entry_host: Option<Arc<dyn crate::transition::EntryRestrictionHost>>,
+    /// How this world tunes every transition it runs.
+    rules: TransitionRules,
     /// The one object whose sub-steps are being traced, and its trace.
     #[cfg(feature = "trace")]
     trace: Option<(PhysHandle, crate::trace::TraceRecorder)>,
@@ -264,6 +266,7 @@ impl PhysicsWorld {
             obj_maint_is_active: true,
             ethereal_deferrals: 0,
             entry_host: None,
+            rules: TransitionRules::default(),
             #[cfg(feature = "trace")]
             trace: None,
         }
@@ -595,6 +598,11 @@ impl PhysicsWorld {
         host: Option<Arc<dyn crate::transition::EntryRestrictionHost>>,
     ) {
         self.entry_host = host;
+    }
+
+    /// Set the rules of every transition run afterwards. The client never calls this.
+    pub fn set_transition_rules(&mut self, rules: TransitionRules) {
+        self.rules = rules;
     }
 
     /// Movement-restriction half of the object's game record.
@@ -1546,6 +1554,7 @@ impl PhysicsWorld {
         let idx = self.pool.make()?;
         let mut t = self.pool.take(idx);
         t.init();
+        t.set_rules(self.rules);
 
         let (state, spheres, scale, mover_state, frames_stationary) = {
             let Some(o) = self.objects.get(h) else {
@@ -2505,6 +2514,7 @@ impl PhysicsWorld {
         steps: bool,
     ) -> bool {
         t.init();
+        t.set_rules(self.rules);
         let Some(o) = self.objects.get(mover) else {
             return false;
         };
@@ -2769,6 +2779,7 @@ impl PhysicsWorld {
         };
         let mut t = self.pool.take(idx);
         t.init();
+        t.set_rules(self.rules);
 
         let (state, spheres, scale, pos, own_cell) = {
             let Some(o) = self.objects.get(h) else {

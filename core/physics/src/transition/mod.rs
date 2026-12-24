@@ -326,6 +326,11 @@ impl Transition {
         self.sphere_path.block_length = rules.block_length;
     }
 
+    /// Whether the world holds this mover to the move it makes ([`TransitionRules::hold_to_move`]).
+    pub(crate) fn is_held_to_move(&self) -> bool {
+        self.rules.hold_to_move && !self.object_info.has(ObjectInfoState::IS_PLAYER)
+    }
+
     /// Reset `object_info`, every
     /// Collision-result validity flag and the cell-array counters. The rules stay.
     pub fn init(&mut self) {

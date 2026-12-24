@@ -473,7 +473,9 @@ impl Polygon {
     /// The rejection floor here is **`-0.5`**, not the `-0.1` the step-down paths use. Returns
     /// `Some` of the new `walk_interp` and moves `center` on success. A movement whose dot product
     /// with the normal is within the world's parallel band `parallel` of zero, either way, is
-    /// refused (with a band of 0, only one exactly parallel).
+    /// refused (with a band of 0, only one exactly parallel). With `farthest`, so is a push
+    /// forward along the movement or back by more than that many movements: `walk_interp` bounds
+    /// neither once an earlier push has used it up.
     pub fn adjust_sphere_to_plane(
         &self,
         center: &mut Vec3,
@@ -481,6 +483,7 @@ impl Polygon {
         movement: Vec3,
         walk_interp: f32,
         parallel: f32,
+        farthest: Option<f32>,
     ) -> Option<f32> {
         let dp_pos = self.plane.dot_point(*center);
         let dp_move = self.plane.normal.dot(movement);
@@ -493,6 +496,9 @@ impl Polygon {
             -radius - dp_pos
         };
         let i_dist = dist / dp_move;
+        if farthest.is_some_and(|most| !(0.0..=most).contains(&i_dist)) {
+            return None;
+        }
         let interp = (1.0 - i_dist) * walk_interp;
         if interp < walk_interp && interp >= crate::globals::WALK_INTERP_FLOOR_PLANE {
             *center = center.sub(movement.mul(i_dist));
@@ -853,12 +859,13 @@ mod tests {
         // A movement so slow that reaching the plane consumes five times the available interp:
         // i_dist = (0.5 - 1) / -0.1 = 5, so interp = -4, well below the -0.5 floor.
         assert_eq!(
-            p.adjust_sphere_to_plane(&mut c, 1.0, Vec3::new(0.0, 0.0, -0.1), 1.0, EPSILON),
+            p.adjust_sphere_to_plane(&mut c, 1.0, Vec3::new(0.0, 0.0, -0.1), 1.0, EPSILON, None),
             None
         );
         // A modest one succeeds and reduces walk_interp.
         let mut c = Vec3::new(0.5, 0.5, 0.9);
-        let got = p.adjust_sphere_to_plane(&mut c, 1.0, Vec3::new(0.0, 0.0, -1.0), 1.0, EPSILON);
+        let got =
+            p.adjust_sphere_to_plane(&mut c, 1.0, Vec3::new(0.0, 0.0, -1.0), 1.0, EPSILON, None);
         assert!(got.is_some(), "expected an adjustment");
         assert!(got.unwrap() < 1.0);
     }

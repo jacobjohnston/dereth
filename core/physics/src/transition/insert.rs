@@ -219,6 +219,24 @@ fn adjust_offset_single(t: &mut Transition, offset: Vec3) -> Vec3 {
     v
 }
 
+/// A sub-step turned along ground too steep to stand on, cut to one radius for a mover held to its
+/// move ([`super::TransitionRules::hold_to_move`]).
+fn hold_turned_step(t: &Transition, step: Vec3) -> Vec3 {
+    let info = &t.collision_info;
+    if !t.is_held_to_move()
+        || !info.contact_plane_valid
+        || t.rules.is_valid_walkable(info.contact_plane.normal)
+    {
+        return step;
+    }
+    let (length, r) = (step.mag2().sqrt(), t.sphere_path.local_sphere[0].radius);
+    if length > r {
+        step.mul(r / length)
+    } else {
+        step
+    }
+}
+
 /// Call the cell's collision entry up to `n` times,
 /// stopping on `OK_TS` or `COLLIDED_TS` and clearing the contact plane on `SLID_TS`.
 pub fn insert_into_cell(
@@ -704,7 +722,8 @@ pub fn find_transitional_position(
             step = total.mul(f);
         }
 
-        let global_offset = adjust_offset(t, step);
+        let turned = adjust_offset(t, step);
+        let global_offset = hold_turned_step(t, turned);
         t.sphere_path.global_offset = global_offset;
         if !t.object_info.has(ObjectInfoState::IS_VIEWER) && global_offset.mag2() < EPSILON_SQ {
             return if i == 0 {

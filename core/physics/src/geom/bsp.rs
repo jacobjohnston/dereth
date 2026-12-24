@@ -555,7 +555,8 @@ impl BspTree {
     /// the one place a sphere moves underneath it — each node re-reads `valid_pos`, so a leaf that
     /// has already lifted the sphere changes what the rest of the tree is tested against, and the
     /// `walk_interp` ratchet is what keeps that converging. A movement within the world's
-    /// parallel band `parallel` of a polygon's plane does not adjust onto it.
+    /// parallel band `parallel` of a polygon's plane does not adjust onto it. `farthest` holds
+    /// each push to so many movements back ([`Polygon::adjust_sphere_to_plane`]).
     #[allow(clippy::too_many_arguments)]
     pub fn find_walkable(
         &self,
@@ -567,6 +568,7 @@ impl BspTree {
         walk_interp: &mut f32,
         changed: &mut bool,
         parallel: f32,
+        farthest: Option<f32>,
     ) {
         let mut work = self.work_stack();
         while let Some(idx) = work.pop() {
@@ -586,6 +588,7 @@ impl BspTree {
                         movement,
                         *walk_interp,
                         parallel,
+                        farthest,
                     ) {
                         *walk_interp = interp;
                         *changed = true;
@@ -987,6 +990,7 @@ mod tests {
             &mut interp,
             &mut changed,
             EPSILON,
+            None,
         );
         assert!(changed, "the sphere must be reported as adjusted");
         assert_eq!(hit, Some(0));

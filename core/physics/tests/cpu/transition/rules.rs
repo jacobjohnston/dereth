@@ -47,6 +47,7 @@ fn other_rules() -> TransitionRules {
         env_collision_normal_up: true,
         slide: None,
         plane_arithmetic: dereth_physics::geom::PlaneArithmetic::Single,
+        hold_to_move: true,
     }
 }
 

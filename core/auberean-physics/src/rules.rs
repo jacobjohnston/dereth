@@ -76,6 +76,8 @@ pub const fn rules() -> TransitionRules {
         slide: Some(SLIDE),
         // A move is worked along, onto and out of the ground in single precision.
         plane_arithmetic: PLANE_ARITHMETIC,
+        // A landing or a turned sub-step may take the mover any distance.
+        hold_to_move: false,
     }
 }
 

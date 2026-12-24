@@ -14,6 +14,8 @@ pre-release leaves it for the final release, and its notes show it as it is);
 
 ## Unreleased
 
+- Fixed creatures ending up under dungeon floors after landing or being pushed against steep rock.
+
 ## 0.7.0 (2026-12-30)
 
 - Host any month of the game, from Launch to the end of retail.

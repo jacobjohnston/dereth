@@ -73,8 +73,14 @@ fn the_polygon_tests_take_only_an_exact_parallel_as_parallel() {
         Vec3::new(-4.0, 4.0, 0.0),
     ]);
     let mut center = Vec3::new(0.5, 0.5, 0.5 - 0.000_25);
-    let lifted =
-        floor.adjust_sphere_to_plane(&mut center, 0.5, Vec3::new(0.0, 0.0, -0.000_18), 1.0, band);
+    let lifted = floor.adjust_sphere_to_plane(
+        &mut center,
+        0.5,
+        Vec3::new(0.0, 0.0, -0.000_18),
+        1.0,
+        band,
+        None,
+    );
     assert!(lifted.is_some(), "lifted onto the floor");
     assert!((center.z - 0.5).abs() < 1e-6, "{center:?}");
     let sideways = Vec3::new(1.0, 0.0, 0.0);

@@ -16,7 +16,7 @@ use crate::geom::plane::Plane;
 use crate::geom::sphere::Sphere;
 use crate::geom::PlaneExt;
 use crate::geom::SphereExt;
-use crate::globals::{EPSILON, LANDING_Z, WALK_INTERP_FLOOR_STEP};
+use crate::globals::{EPSILON, LANDING_Z, WALK_INTERP_FLOOR_PLANE, WALK_INTERP_FLOOR_STEP};
 use crate::land::WaterType;
 use crate::landdefs;
 use crate::math::V3;
@@ -913,6 +913,10 @@ fn times(v: Vec3, s: Vec3) -> Vec3 {
     Vec3::new(v.x * s.x, v.y * s.y, v.z * s.z)
 }
 
+/// How far back along its move, in moves, a landing may push a mover held to its move
+/// ([`super::TransitionRules::hold_to_move`]): what an unspent interpolation allows.
+const LANDING_PUSH: f32 = 1.0 - WALK_INTERP_FLOOR_PLANE;
+
 /// [`bsp_find_collisions`], with the interior cell whose own tree it is, if it is one (`cell`): a
 /// contact plane found on it is then marked as the environment's
 /// ([`super::CollisionInfo::contact_plane_is_environment`]).
@@ -979,6 +983,7 @@ fn bsp_find_collisions_on(
             &mut interp,
             &mut changed,
             t.rules.parallel_band,
+            t.is_held_to_move().then_some(LANDING_PUSH),
         );
         if changed {
             let Some(poly_idx) = hit else {
@@ -1377,6 +1382,7 @@ fn bsp_step_sphere_down(
         &mut interp,
         &mut changed,
         t.rules.parallel_band,
+        None,
     );
     if !changed {
         return TransitionState::Ok;
@@ -1439,6 +1445,7 @@ fn bsp_step_sphere_down_axes(
         &mut interp,
         &mut changed,
         t.rules.parallel_band,
+        None,
     );
     if !changed {
         return TransitionState::Ok;

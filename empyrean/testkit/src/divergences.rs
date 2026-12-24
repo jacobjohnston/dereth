@@ -5498,6 +5498,19 @@ pub static DIVERGENCES: &[Divergence] = &[
                 `empyrean-world::all::physics::dat_statics::real_content::a_creature_made_in_play_where_it_does_not_fit_is_not_created`",
     },
     Divergence {
+        id: "V-creatures-stay-on-the-floor",
+        kind: "fix",
+        headline: "Creatures keep to the moves they make: a landing pushes one only back along its \
+                   move, and a step turned down ground too steep to stand on stays within the \
+                   creature's radius. By ACE's and retail's rules a creature landing on a floor and \
+                   a steep wall at once can be thrown any distance, and a step down such a wall can \
+                   pass the floor, which left creatures under dungeon floors. Players keep ACE's rules.",
+        tests: "`empyrean-world::all::physics::creatures_stay_on_the_floor::a_creature_landing_on_a_floor_and_a_steep_wall_at_once_stays_on_the_floor`, \
+                `empyrean-world::all::physics::creatures_stay_on_the_floor::a_player_landing_on_a_floor_and_a_steep_wall_at_once_moves_by_aces_rules`, \
+                `dereth-physics::cpu::motion::held_to_move::a_creature_held_to_its_move_and_walked_off_a_steep_wall_stays_on_the_floor`, \
+                `dereth-physics::cpu::motion::held_to_move::a_creature_held_to_its_move_and_drawn_off_a_steep_wall_stays_on_the_floor`",
+    },
+    Divergence {
         id: "V-drain-resistance-after-cap",
         kind: "retail",
         headline: "At the end of retail and on New Dereth a target's drain resistance counts after \

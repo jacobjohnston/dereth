@@ -416,7 +416,10 @@ fn serialize_model_data(w: &mut World, this: ObjectGuid, writer: &mut Vec<u8>) {
 /// sub-palettes), the sub-palettes, texture changes and part changes, each id a known-type DataID
 /// of object `this` ([`known_type_did`]), and the alignment. ACE narrows the counts and offsets to
 /// bytes; a count past 255 wraps and is logged ([`game_message::write_record`]).
-fn obj_desc_record(obj_desc: &ObjDesc, this: ObjectGuid) -> dereth_protocol::types::ObjDesc {
+pub(crate) fn obj_desc_record(
+    obj_desc: &ObjDesc,
+    this: ObjectGuid,
+) -> dereth_protocol::types::ObjDesc {
     let did =
         |value: u32, known_type: u32, field: &str| known_type_did(value, known_type, this, field);
     dereth_protocol::types::ObjDesc {

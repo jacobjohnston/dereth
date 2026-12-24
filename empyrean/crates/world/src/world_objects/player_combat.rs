@@ -445,18 +445,26 @@ pub fn damage_target(
             damage_event.is_critical,
         );
 
-        if target_player {
-            take_damage_event(w, target, Some(this), &damage_event);
-        } else {
-            dispatch::take_damage::take_damage(
-                w,
-                target,
-                this,
-                damage_event.damage_type,
-                damage_event.damage,
-                damage_event.is_critical,
-            );
-        }
+        // Not ACE: the damage feed is told the attack's kind and conditions.
+        crate::damage_feed::with_known(
+            w,
+            damage_event.combat_type,
+            damage_event.attack_conditions(),
+            |w| {
+                if target_player {
+                    take_damage_event(w, target, Some(this), &damage_event);
+                } else {
+                    dispatch::take_damage::take_damage(
+                        w,
+                        target,
+                        this,
+                        damage_event.damage_type,
+                        damage_event.damage,
+                        damage_event.is_critical,
+                    );
+                }
+            },
+        );
     } else {
         if damage_event.lifestone_protection {
             let msg = game_message_system_chat(
@@ -1047,6 +1055,16 @@ pub fn take_damage(
     if let Some(source) = source {
         damage_history::add(w, this, source, damage_type, damage_taken);
     }
+    // Not ACE: the damage feed.
+    crate::damage_feed::physical(
+        w,
+        source,
+        this,
+        damage_type,
+        damage_taken,
+        crit,
+        attack_conditions,
+    );
 
     // update stamina
     if creature_combat::combat_mode(w, this) != CombatMode::NonCombat {

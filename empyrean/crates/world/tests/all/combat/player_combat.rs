@@ -1576,4 +1576,5 @@ mod weapon_and_rating_queries {
     }
 }
 
+mod damage_feed;
 mod endurance;

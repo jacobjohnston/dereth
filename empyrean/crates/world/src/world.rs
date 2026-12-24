@@ -119,6 +119,8 @@ pub struct World {
     pub spell_economy: crate::world_objects::spell_economy::SpellEconomy,
     /// Not ACE: what the player's spellbook cast being resolved right now is worth.
     pub cast_potency: Option<crate::world_objects::spell_potency::SpellPotency>,
+    /// Not ACE: what the hit being applied now is, for the damage feed's next report.
+    pub damage_known: Option<crate::damage_feed::Known>,
     /// Not ACE: the Dereth Network's world half (off until the host configures it).
     pub federation: crate::federation::FederationState,
     /// Not ACE (V563): the world's land lies over its dungeons, so a dungeon is told by its
@@ -232,6 +234,7 @@ impl World {
             portal_storms: std::collections::HashMap::new(),
             spell_economy: Default::default(),
             cast_potency: None,
+            damage_known: None,
             federation: crate::federation::FederationState::default(),
             dungeons_by_cells: false,
             served_layer: None,

@@ -18,6 +18,9 @@
 //!   at character select, so a client can show characters it has never seen in the world.
 //! - [`HEALTH_BARS`]: the server sends [`Healths`], the health share of the creatures the client
 //!   knows, when they change; the client may stop them with [`HealthWatch`].
+//! - [`DAMAGE_DEALT`]: the server sends [`DamageDealt`], one record per hit the player dealt, took
+//!   or their combat pet dealt or took, once a world tick, so a client can put each number on the
+//!   right body.
 
 use crate::archive::{Reader, Writer};
 use crate::error::MessageError;
@@ -52,6 +55,8 @@ pub mod sub {
     pub const HEALTHS: u16 = 0x0008;
     /// [`super::HealthWatch`], client to server.
     pub const HEALTH_WATCH: u16 = 0x0009;
+    /// [`super::DamageDealt`], server to client.
+    pub const DAMAGE_DEALT: u16 = 0x000A;
 }
 
 /// A message behind [`Opcode::PY`]: its sub-opcode and its body after the flags word.
@@ -104,7 +109,8 @@ py_messages!(
     AutomationStatus,
     CharacterLooks,
     Healths,
-    HealthWatch
+    HealthWatch,
+    DamageDealt
 );
 
 /// Py `0x0000` Version (both directions): the newest Py protocol the sender speaks and the oldest
@@ -157,6 +163,8 @@ pub const AUTOMATION_STATUS: &str = "automation_status";
 pub const CHARACTER_LOOKS: &str = "character_looks";
 /// The health bars extension.
 pub const HEALTH_BARS: &str = "health_bars";
+/// The damage dealt extension.
+pub const DAMAGE_DEALT: &str = "damage_dealt";
 
 /// Py `0x0001` Extensions (both directions): extensions by name. From the client, those it
 /// knows; from the server, those of them it has.
@@ -506,6 +514,95 @@ impl PyMessage for HealthWatch {
     }
 }
 
+/// One hit in [`DamageDealt`], 24 bytes on the wire.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct DamageHit {
+    /// Who dealt it; 0 when none.
+    pub attacker: u32,
+    pub target: u32,
+    /// One of [`DamageHit::HEALTH`], [`DamageHit::STAMINA`] or [`DamageHit::MANA`].
+    pub vital: u8,
+    /// One of the `SOURCE_` values.
+    pub source: u8,
+    /// The `FLAG_` bits.
+    pub flags: u16,
+    /// The amount the vital actually went down by.
+    pub amount: u32,
+    /// The damage type, as retail numbers it (`DamageType`).
+    pub damage_type: u32,
+    /// The spell; 0 when none.
+    pub spell_id: u32,
+}
+
+impl DamageHit {
+    pub const HEALTH: u8 = 1;
+    pub const STAMINA: u8 = 2;
+    pub const MANA: u8 = 3;
+
+    pub const SOURCE_OTHER: u8 = 0;
+    pub const SOURCE_MELEE: u8 = 1;
+    pub const SOURCE_MISSILE: u8 = 2;
+    pub const SOURCE_SPELL: u8 = 3;
+    pub const SOURCE_DRAIN: u8 = 4;
+    pub const SOURCE_DOT: u8 = 5;
+    pub const SOURCE_NETHER_DOT: u8 = 6;
+
+    pub const FLAG_CRIT: u16 = 0x0001;
+    /// The target's health was 0 after the hit.
+    pub const FLAG_KILLING_BLOW: u16 = 0x0002;
+    pub const FLAG_SNEAK: u16 = 0x0004;
+    pub const FLAG_OVERPOWER: u16 = 0x0008;
+    /// A damage over time tick.
+    pub const FLAG_PERIODIC: u16 = 0x0010;
+}
+
+/// Py `0x000A` DamageDealt (server to client): the hits since the last one, at most
+/// [`DamageDealt::MOST`]. A reader ignores bytes after the list, so later fields go after it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct DamageDealt {
+    pub hits: Vec<DamageHit>,
+}
+
+impl DamageDealt {
+    /// The most hits one message carries.
+    pub const MOST: usize = 64;
+}
+
+impl PyMessage for DamageDealt {
+    const SUB: u16 = sub::DAMAGE_DEALT;
+
+    fn read_py(r: &mut Reader<'_>) -> Result<Self, MessageError> {
+        let hits = r.packed_list(|r| {
+            Ok(DamageHit {
+                attacker: r.u32()?,
+                target: r.u32()?,
+                vital: r.u8()?,
+                source: r.u8()?,
+                flags: r.u16()?,
+                amount: r.u32()?,
+                damage_type: r.u32()?,
+                spell_id: r.u32()?,
+            })
+        })?;
+        let _later = r.rest();
+        Ok(Self { hits })
+    }
+
+    fn write_py(&self, w: &mut Writer) -> Result<(), MessageError> {
+        w.packed_list(&self.hits, |w, h| {
+            w.u32(h.attacker);
+            w.u32(h.target);
+            w.u8(h.vital);
+            w.u8(h.source);
+            w.u16(h.flags);
+            w.u32(h.amount);
+            w.u32(h.damage_type);
+            w.u32(h.spell_id);
+            Ok(())
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -610,6 +707,19 @@ mod tests {
             sub::HEALTHS,
         );
         round_trip(&HealthWatch { on: 0 }, sub::HEALTH_WATCH);
+        let hit = DamageHit {
+            attacker: 0x5000_0001,
+            target: 0x8000_1234,
+            vital: DamageHit::HEALTH,
+            source: DamageHit::SOURCE_SPELL,
+            flags: DamageHit::FLAG_CRIT | DamageHit::FLAG_KILLING_BLOW,
+            amount: 180,
+            damage_type: 0x10,
+            spell_id: 4433,
+        };
+        round_trip(&DamageDealt { hits: vec![hit; 2] }, sub::DAMAGE_DEALT);
+        let blob = write_blob(&DamageDealt { hits: vec![hit] }).unwrap();
+        assert_eq!(blob.len(), 12 + 24, "24 bytes a hit");
     }
 
     /// One line of the byte fixture both Pyreal and Empyrean test against.
@@ -809,6 +919,43 @@ mod tests {
                         assert_eq!(h.on, fields.parse::<u32>().unwrap(), "{name}");
                         if !name.starts_with("a_later") {
                             assert_eq!(write_blob(&h).unwrap(), blob, "{name}");
+                        }
+                    }
+                }
+                "damage" => {
+                    let got = read_body::<DamageDealt>(body);
+                    assert_eq!(got.is_ok(), ok, "{name}");
+                    if let Ok(d) = got {
+                        let num = |v: &str| {
+                            v.strip_prefix("0x").map_or_else(
+                                || v.parse::<u32>().unwrap(),
+                                |h| u32::from_str_radix(h, 16).unwrap(),
+                            )
+                        };
+                        let want: Vec<DamageHit> = if fields == "-" {
+                            Vec::new()
+                        } else {
+                            fields
+                                .split(';')
+                                .map(|h| {
+                                    let v: Vec<u32> = h.split(',').map(num).collect();
+                                    DamageHit {
+                                        attacker: v[0],
+                                        target: v[1],
+                                        vital: v[2].try_into().unwrap(),
+                                        source: v[3].try_into().unwrap(),
+                                        flags: v[4].try_into().unwrap(),
+                                        amount: v[5],
+                                        damage_type: v[6],
+                                        spell_id: v[7],
+                                    }
+                                })
+                                .collect()
+                        };
+                        assert_eq!(d.hits, want, "{name}");
+                        let plain = blob[6..8] == [0, 0] && blob.len() == 12 + 24 * want.len();
+                        if plain {
+                            assert_eq!(write_blob(&d).unwrap(), blob, "{name}");
                         }
                     }
                 }

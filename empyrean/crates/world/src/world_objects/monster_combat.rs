@@ -538,6 +538,16 @@ pub fn creature_take_damage(
         } else {
             damage_history::on_heal(w, this, (-damage).cast_unsigned());
         }
+        // Not ACE: the damage feed (a DoT tick reports its damagers itself).
+        crate::damage_feed::physical(
+            w,
+            Some(source),
+            this,
+            damage_type,
+            0.max(damage).cast_unsigned(),
+            crit,
+            empyrean_entity::enums::AttackConditions::None,
+        );
     }
 
     let o = w.objects.get(this).expect("ACE: this");

@@ -980,6 +980,8 @@ impl World {
         perf::register_event_end(self, MonitorType::UpdateGameWorld);
         // Not ACE: the health bars extension's changes, twice a second.
         run_stage(self, "HealthBars.Tick", (), crate::health_bars::tick);
+        // Not ACE: the tick's hits, one message a session.
+        run_stage(self, "DamageFeed.Flush", (), crate::damage_feed::flush);
 
         perf::restart_event(self, MonitorType::NetworkManagerDoSessionWork);
         let session_count = run_stage(self, "NetworkManager.DoSessionWork", 0, |w| {

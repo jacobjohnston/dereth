@@ -4,7 +4,7 @@
 //! the world. An older Pyreal's `0xF7F8` is not answered and its player is told to update.
 
 use dereth_protocol::extensions::{
-    sub, sub_opcode, DerethExtensions, PyVersion, ADVOCATE_OFFERS, AI_FELLOWS,
+    sub, sub_opcode, DerethExtensions, PyVersion, ADVOCATE_OFFERS, AI_FELLOWS, DAMAGE_DEALT,
 };
 use dereth_protocol::write_blob;
 use empyrean_entity::ObjectGuid;
@@ -394,4 +394,23 @@ mod health_bars {
     fn the_extension_is_one_the_server_has() {
         assert!(empyrean_world::ai_players::extensions::KNOWN.contains(&HEALTH_BARS));
     }
+}
+
+#[test]
+fn a_client_naming_damage_dealt_is_answered_with_it() {
+    let mut w = world_with(SessionState::AuthConnected, false);
+    start_capture();
+    dispatch(&mut w, version(PyVersion::OURS));
+    dispatch(
+        &mut w,
+        write_blob(&DerethExtensions {
+            names: vec![DAMAGE_DEALT.to_owned()],
+        })
+        .expect("encode"),
+    );
+    assert_eq!(answered_names(&py_sent()), [DAMAGE_DEALT]);
+    assert_eq!(
+        w.sessions.get(S).expect("the session").extensions,
+        [DAMAGE_DEALT]
+    );
 }

@@ -27,6 +27,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 - Pyreal clients tell the server which automation features they run and whether the player is at the keyboard. Each start and stop is logged, and staff see it with @automation.
 - Pyreal clients are sent how each character on the account looks at character select, so every character shows there, including ones never played in Pyreal.
 - Pyreal clients are sent the health of every creature, player and pet they can see, so health bars stay current over all of them.
+- Pyreal clients are sent each hit their character or combat pet deals or takes, with its target, so damage numbers show on the right creature, including the killing blow.
 
 ## 0.6.3 (2026-12-24)
 

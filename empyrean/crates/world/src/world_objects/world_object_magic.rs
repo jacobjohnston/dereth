@@ -2549,11 +2549,23 @@ pub fn create_spell_projectiles(
 
     let mut origins = calculate_projectile_origins(w, this, spell, spell_type, target);
 
+    // Not ACE's (a fix, V-player-rolling-death): a player's Rolling Death ball is made on the
+    // floor ahead and rolls level, as a trap's does; ACE made it half buried and it burst at once.
+    let rolling = player_rolling_ball(w, this, spell);
+    if rolling {
+        origins = rolling_ball_origins(w, this, spell, target, &origins);
+    }
+
     let velocity = if on_ground_ahead {
         origins = strike_ground_origins(&origins);
         strike_ground_velocity(w, this, spell, origins[0])
     } else {
         calculate_projectile_velocity(w, this, spell, target, spell_type, origins[0])
+    };
+    let velocity = if rolling {
+        rolling_ball_velocity(w, this, target, velocity)
+    } else {
+        velocity
     };
 
     launch_spell_projectiles(
@@ -2619,6 +2631,118 @@ fn strike_ground_velocity(w: &World, this: ObjectGuid, spell: &Spell, origin: Ve
     let end_pos =
         caster_loc.pos() + Vector3::transform(Vector3::UNIT_Y * STRIKE_GROUND_AHEAD, rotation);
     Vector3::normalize(end_pos - start_pos) * get_projectile_speed(w, this, spell, None)
+}
+
+/// The projectiles of Rolling Death (spells 2791-2794): acid, flame, frost and lightning balls.
+const ROLLING_BALLS: [u32; 4] = [21916, 21917, 21918, 21919];
+
+/// How far over the floor a player's Rolling Death ball is made (V-player-rolling-death).
+const ROLLING_CLEARANCE: f32 = 0.05;
+
+/// How near the land a caster's feet must be to count as standing on it, not on a roof.
+const ON_THE_LAND: f32 = 0.5;
+
+/// Whether this cast is a player's Rolling Death (V-player-rolling-death). Monsters and traps
+/// keep ACE's rules.
+fn player_rolling_ball(w: &World, this: ObjectGuid, spell: &Spell) -> bool {
+    ROLLING_BALLS.contains(&spell.wcid()) && is_player(w, this)
+}
+
+/// The caster's frame as `launch_spell_projectiles` turns it: toward the target, else as the
+/// caster faces.
+fn launch_rotation(w: &World, this: ObjectGuid, target: Option<ObjectGuid>) -> Quaternion {
+    let Some(target) = live(w, target) else {
+        return ace_position(&physics_obj_position(w, this)).rotation();
+    };
+    let q_dir = physics_get_offset(
+        &physics_obj_position(w, this),
+        &physics_obj_position(w, target),
+    );
+    Quaternion::create_from_axis_angle(
+        UNIT_Z,
+        f32_of_f64(empyrean_common::math::atan2(
+            f64::from(-q_dir.x),
+            f64::from(q_dir.y),
+        )),
+    )
+}
+
+/// A player's Rolling Death origins (caster's frame) moved to rest the ball on the floor the
+/// caster stands on, or on the land under it when the caster stands on the land
+/// (V-player-rolling-death).
+fn rolling_ball_origins(
+    w: &World,
+    this: ObjectGuid,
+    spell: &Spell,
+    target: Option<ObjectGuid>,
+    origins: &[Vector3],
+) -> Vec<Vector3> {
+    let radius = get_projectile_radius(w, this, spell);
+    let caster_loc = ace_position(&physics_obj_position(w, this));
+    let feet = caster_loc.position_z;
+    let on_land = !caster_loc.indoors()
+        && (feet - position_extensions::get_terrain_z(w, &caster_loc)).abs() < ON_THE_LAND;
+    let rotate = launch_rotation(w, this, target);
+    origins
+        .iter()
+        .map(|&o| {
+            let middle = if on_land {
+                resting_on_land(
+                    w,
+                    &caster_loc,
+                    caster_loc.pos() + Vector3::transform(o, rotate),
+                    radius,
+                )
+            } else {
+                feet + radius
+            };
+            Vector3::new(o.x, o.y, middle - feet + ROLLING_CLEARANCE)
+        })
+        .collect()
+}
+
+/// The height of a ball's middle resting on the land at `at`: the highest the land under its
+/// sphere lifts it, sampled on rings out to its radius.
+fn resting_on_land(w: &World, caster_loc: &Position, at: Vector3, radius: f32) -> f32 {
+    const S: f32 = std::f32::consts::FRAC_1_SQRT_2;
+    const AROUND: [(f32, f32); 8] = [
+        (1.0, 0.0),
+        (S, S),
+        (0.0, 1.0),
+        (-S, S),
+        (-1.0, 0.0),
+        (-S, -S),
+        (0.0, -1.0),
+        (S, -S),
+    ];
+    let mut middle = f32::MIN;
+    for ring in 0..4u8 {
+        let d = radius * f32::from(ring) / 3.0;
+        let rise = (radius * radius - d * d).max(0.0).sqrt();
+        let steps = if ring == 0 { 1 } else { AROUND.len() };
+        for &(x, y) in &AROUND[..steps] {
+            let mut p = Position::from_position(caster_loc);
+            p.set_pos(at + Vector3::new(x * d, y * d, 0.0));
+            middle = middle.max(position_extensions::get_terrain_z(w, &p) + rise);
+        }
+    }
+    middle
+}
+
+/// A player's Rolling Death velocity made level at the same speed: toward the target, else
+/// along the caster's facing (V-player-rolling-death).
+fn rolling_ball_velocity(
+    w: &World,
+    this: ObjectGuid,
+    target: Option<ObjectGuid>,
+    velocity: Vector3,
+) -> Vector3 {
+    let speed = velocity.length();
+    let level = Vector3::new(velocity.x, velocity.y, 0.0);
+    if level.length() > 1e-4 {
+        return Vector3::normalize(level) * speed;
+    }
+    Vector3::transform(Vector3::UNIT_Y, launch_rotation(w, this, target)) * speed
 }
 
 /// The offset of the spawn point from the caster for the first projectile, in the caster's
@@ -3020,6 +3144,7 @@ pub fn launch_spell_projectiles(
     let use_gravity = spell_type == ProjectileSpellType::Arc;
 
     let strike_spell = target.is_some() && spell_type == ProjectileSpellType::Strike;
+    let rolling = player_rolling_ball(w, this, spell);
 
     let mut spell_projectiles = Vec::new();
 
@@ -3128,7 +3253,10 @@ pub fn launch_spell_projectiles(
         // Not ACE's (a fix, V-strike-pieces-skip-sight-test): a strike piece is made over its
         // target, and ACE's sweep of its sphere to the caster's eye struck the ground beside the
         // caster for a large piece (Stone Fists), bursting it as it was made.
+        // Not ACE's (a fix, V-player-rolling-death): a Rolling Death ball is taller than its
+        // caster, so the sweep to the eye ended under the floor and always burst it.
         if spell_type != ProjectileSpellType::Strike
+            && !rolling
             && !crate::world_objects::world_object::is_projectile_visible(w, this, sp)
         {
             crate::dispatch::on_collide_environment::on_collide_environment(w, sp);

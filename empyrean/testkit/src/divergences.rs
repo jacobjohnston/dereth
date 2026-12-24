@@ -5528,6 +5528,19 @@ pub static DIVERGENCES: &[Divergence] = &[
                 `empyrean-command::all::commands::empyrean_commands::resetproperty_puts_a_changed_property_back_to_its_default_at_once`",
     },
     Divergence {
+        id: "V-player-rolling-death",
+        kind: "fix",
+        headline: "Rolling Death cast by a player is made resting on the floor ahead (on the \
+                   land under it when the caster stands on the land) and rolls level toward the \
+                   target or along the caster's facing, as a trap's ball rolls, and it skips the \
+                   caster's line-of-sight test; ACE made the 3.6 m ball half buried and swept it \
+                   to under the caster's feet, so it burst as it was made. Monsters and traps \
+                   keep ACE's rules.",
+        tests: "`empyrean-world::all::magic::rolling_death::real_content::a_players_rolling_death_from_a_roof_rolls_toward_its_target`, \
+                `empyrean-world::all::magic::rolling_death::real_content::a_players_untargeted_rolling_death_rolls_ahead_on_the_land`, \
+                `empyrean-world::all::magic::rolling_death::real_content::a_traps_rolling_death_keeps_aces_rules`",
+    },
+    Divergence {
         id: "V-served-art-pack",
         kind: "dereth",
         headline: "With an art pack named, the status endpoint serves it for clients that draw one \

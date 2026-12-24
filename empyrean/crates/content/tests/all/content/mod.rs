@@ -1,6 +1,7 @@
 mod content_clock;
 pub(crate) mod overlay;
 pub(crate) mod pack_container;
+mod portal_points_of_interest;
 mod recipe_vitals;
 mod source_loot;
 pub(crate) mod weenie_to_entity;

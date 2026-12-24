@@ -5484,6 +5484,19 @@ pub static DIVERGENCES: &[Divergence] = &[
                 `empyrean-content::lib::corrections::tests::a_world_that_stores_another_drain_share_keeps_it`",
     },
     Divergence {
+        id: "V-telepoi-towns",
+        kind: "fix",
+        headline: "A name with no point-of-interest row finds the town of that name the world's \
+                   portals lead to (`dereth_world_places::towns`: a drop point outdoors that \
+                   portals named for the place lead to, with at least three vendors round it), at \
+                   the portal of the lowest class id whose destination it is, so `telepoi` works \
+                   in a world whose database has no points of interest (the 16PY dump's table is \
+                   empty); a row still wins.",
+        tests: "`empyrean-content::all::content::portal_points_of_interest::a_town_with_no_point_of_interest_row_is_found_by_the_lowest_portal_leading_there`, \
+                `empyrean-content::all::content::portal_points_of_interest::the_list_holds_the_towns_the_portals_lead_to`, \
+                `empyrean-content::all::content::portal_points_of_interest::a_point_of_interest_row_wins_over_the_town`",
+    },
+    Divergence {
         id: "V-weapon-attack-skills",
         kind: "retail",
         headline: "Eighteen weapons attack with the skill retail's did, seven with Heavy, two with \

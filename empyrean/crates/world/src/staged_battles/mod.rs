@@ -229,6 +229,8 @@ pub struct StagedBattlesState {
     fighters: BTreeMap<ObjectGuid, Fighter>,
     /// Faux players whose death is over.
     fallen: Vec<ObjectGuid>,
+    /// Whether what was in the air is being taken away.
+    sweeping: bool,
     /// Real players no battle may touch, by character id.
     safe: HashSet<u32>,
     templates: HashMap<Order, Arc<Template>>,
@@ -242,7 +244,7 @@ pub struct StagedBattlesState {
 #[must_use]
 pub fn busy(w: &World) -> bool {
     let s = &w.staged_battles;
-    s.battle.is_some() || !s.members.is_empty()
+    s.battle.is_some() || !s.members.is_empty() || s.sweeping
 }
 
 /// Whether `g` is in a battle.
@@ -622,9 +624,11 @@ fn shots(w: &World) -> Vec<ObjectGuid> {
 }
 
 fn clear_shots(w: &mut World) {
+    w.staged_battles.sweeping = true;
     for g in shots(w) {
         crate::world_objects::world_object::destroy(w, g, true, false);
     }
+    w.staged_battles.sweeping = false;
 }
 
 /// Takes `g` out of the world and the battle.

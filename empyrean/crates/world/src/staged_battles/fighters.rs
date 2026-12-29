@@ -147,6 +147,9 @@ const NEAREST: usize = 6;
 /// Meters within which it heals and buffs a friend.
 const FRIENDS: f32 = 30.0;
 
+/// Further than this from where it was sent, in meters, a faux player was put somewhere else.
+const ASTRAY: f32 = 20.0;
+
 /// Brings a copy of `t` into the world at `at` as `name`.
 ///
 /// # Errors
@@ -230,10 +233,12 @@ pub fn enter(
     );
     world_manager::do_player_enter_world(w, session, record, player, possessed);
 
-    let placed = w
-        .objects
-        .get(guid)
-        .is_some_and(|o| o.current_landblock.is_some() && o.phys.is_some());
+    // One with no room where it was sent is put somewhere else in the world, as any player is.
+    let placed = w.objects.get(guid).is_some_and(|o| {
+        o.current_landblock.is_some()
+            && o.phys.is_some()
+            && o.location().is_some_and(|l| l.distance_to(at) < ASTRAY)
+    });
     if !placed {
         leave(w, guid, session);
         // What never came into the world is free again too.

@@ -10,7 +10,7 @@ mod real {
     use empyrean_entity::Vector2;
     use empyrean_world::entity::position_extensions;
     use empyrean_world::staged_battles::{self as battles, Side};
-    use empyrean_world::world_objects::player_location;
+    use empyrean_world::world_objects::{player_location, player_tracking};
     use empyrean_world::World;
 
     use crate::support::real_content_bot::real::*;
@@ -102,6 +102,30 @@ mod real {
         );
         // What was in the air, and any death under way, has had its time.
         l.advance(8.0);
+    }
+
+    /// What the client was shown since `mark` and never told is gone, that the world has no more.
+    fn still_shown(l: &Loop, mark: usize) -> BTreeMap<u32, (u16, String)> {
+        // In the order it was told: one shown again after it went counts as shown.
+        let mut left = BTreeMap::new();
+        for raw in &l.ts.received_raw(l.id)[mark..] {
+            let one = std::slice::from_ref(raw);
+            for c in decode::all_of::<ItemCreateObject>(one) {
+                let instance = c.0.physicsdesc.timestamps.instance;
+                left.insert(c.0.id.0, (instance, c.0.wdesc.name));
+            }
+            for d in decode::all_of::<ItemDeleteObject>(one) {
+                // A client passes over one that names another instance than it was shown.
+                if left
+                    .get(&d.id.0)
+                    .is_some_and(|l| l.0 == d.instance_sequence)
+                {
+                    left.remove(&d.id.0);
+                }
+            }
+        }
+        left.retain(|g, _| !l.ts.world.objects.contains(ObjectGuid::new(*g)));
+        left
     }
 
     const CREATURES: &str = "seed = 4\nrefill_seconds = 1.0\ngap = 14.0
@@ -256,6 +280,32 @@ mod real {
 
     /// Divergence: V-faux-player-battles
     #[test]
+    fn a_client_is_told_of_what_ended_too_far_off_to_reach_it() {
+        let mut l = outside_holtburg();
+        let me = l.g;
+        // Three landblocks off, past the ones a delete reaches.
+        let mut at = Position::from_map_coordinates(Vector2::new(33.31, 44.7));
+        position_extensions::adjust_map_coords(&mut l.ts.world, &mut at).expect("a spot");
+        let mark = l.mark();
+        battles::begin(&mut l.ts.world, preset(CREATURES), Some(me), Some(at)).expect("it starts");
+        assert!(l.ts.run_until(20.0, |ts| all_stand(&ts.world)));
+        let far = battles::members(&l.ts.world, Side::Monsters);
+        for g in &far {
+            player_tracking::add_tracked_object(&mut l.ts.world, me, *g);
+        }
+        l.advance(0.5);
+        let shown = l.since::<ItemCreateObject>(mark);
+        assert!(shown
+            .iter()
+            .any(|c| far.contains(&ObjectGuid::new(c.0.id.0))));
+        l.admin_command("@battle stop");
+        cleared(&mut l);
+        let left = still_shown(&l, mark);
+        assert!(left.is_empty(), "{} left: {left:?}", left.len());
+    }
+
+    /// Divergence: V-faux-player-battles
+    #[test]
     fn a_client_is_told_everything_in_a_battle_is_gone() {
         let mut l = outside_holtburg();
         let me = l.g;
@@ -273,18 +323,7 @@ mod real {
         l.advance(20.0);
         l.admin_command("@battle stop");
         cleared(&mut l);
-        let gone: BTreeSet<u32> = l
-            .since::<ItemDeleteObject>(mark)
-            .into_iter()
-            .map(|d| d.id.0)
-            .collect();
-        let left: Vec<String> = l
-            .since::<ItemCreateObject>(mark)
-            .into_iter()
-            .filter(|c| !gone.contains(&c.0.id.0))
-            .filter(|c| !l.ts.world.objects.contains(ObjectGuid::new(c.0.id.0)))
-            .map(|c| format!("{:08X} {}", c.0.id.0, c.0.wdesc.name))
-            .collect();
+        let left = still_shown(&l, mark);
         assert!(left.is_empty(), "{} left: {left:?}", left.len());
     }
 

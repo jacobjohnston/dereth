@@ -493,7 +493,12 @@ pub fn check_targets(w: &mut World, this: ObjectGuid) {
 
     let mut action_chain = ActionChain::new();
     action_chain.add_delay_seconds(w, f64::from(0.75f32));
-    action_chain.add_action(Actor::Object(this), move |w| check_targets_inner(w, this));
+    action_chain.add_action(Actor::Object(this), move |w| {
+        // Not ACE: one taken away in the meantime (C#'s would look round from nowhere).
+        if w.objects.get(this).is_some_and(|o| o.phys.is_some()) {
+            check_targets_inner(w, this);
+        }
+    });
     action_chain.enqueue_chain(w);
 }
 

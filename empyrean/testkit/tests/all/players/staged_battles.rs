@@ -5,6 +5,7 @@
 mod real {
     use std::collections::{BTreeMap, BTreeSet};
 
+    use dereth_protocol::objects::ItemDeleteObject;
     use empyrean_common::staged_battles::{named, parse, Preset, BUILTIN};
     use empyrean_entity::Vector2;
     use empyrean_world::entity::position_extensions;
@@ -251,6 +252,40 @@ mod real {
             }),
             "a monster turns on the player"
         );
+    }
+
+    /// Divergence: V-staged-battles
+    #[test]
+    fn a_client_is_told_everything_in_a_battle_is_gone() {
+        let mut l = outside_holtburg();
+        let me = l.g;
+        battles::set_safe(&mut l.ts.world, me, true);
+        let mark = l.mark();
+        let text = format!(
+            "{PLAYERS}
+            [[battle.creatures]]\nclass = 38844\ncount = 6
+            [[battle.creatures]]\nclass = 38841\ncount = 4"
+        );
+        let mut p = preset(&text);
+        p.monsters[0].count = 20;
+        battles::begin(&mut l.ts.world, p, Some(me), None).expect("it starts");
+        assert!(l.ts.run_until(20.0, |ts| all_stand(&ts.world)));
+        l.advance(20.0);
+        l.admin_command("@battle stop");
+        cleared(&mut l);
+        let gone: BTreeSet<u32> = l
+            .since::<ItemDeleteObject>(mark)
+            .into_iter()
+            .map(|d| d.id.0)
+            .collect();
+        let left: Vec<String> = l
+            .since::<ItemCreateObject>(mark)
+            .into_iter()
+            .filter(|c| !gone.contains(&c.0.id.0))
+            .filter(|c| !l.ts.world.objects.contains(ObjectGuid::new(c.0.id.0)))
+            .map(|c| format!("{:08X} {}", c.0.id.0, c.0.wdesc.name))
+            .collect();
+        assert!(left.is_empty(), "{} left: {left:?}", left.len());
     }
 
     #[test]

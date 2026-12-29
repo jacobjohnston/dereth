@@ -569,7 +569,7 @@ pub fn checked_build(w: &World, order: &Order, heritage: u32) -> Result<Build, S
     if order.level > max_level {
         return Err(format!("the level must be from 1 to {max_level}"));
     }
-    let costs = extras::costs(w);
+    let costs = extras::costs(&*w.content);
     let (built, found) = with_tables(w, |t| {
         dereth_progression::extras::build(
             &t,

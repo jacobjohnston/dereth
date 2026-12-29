@@ -38,6 +38,7 @@ use empyrean_world::world_objects::world_object::WorldObject;
 use empyrean_world::World;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// The slots a suit covers: head, hands, feet, and the six armor slots of the body.
 pub const ARMOR_SLOTS: u32 = rule::ARMOR_LOCATIONS;
@@ -132,35 +133,51 @@ pub fn wield_text(t: &Tables<'_>, item: &Biota) -> String {
 
 /// What a battle's first faux player needs that takes the whole world database's reading.
 struct Reading {
-    thread: Option<std::thread::JoinHandle<BTreeMap<i32, u32>>>,
+    thread: Option<std::thread::JoinHandle<Option<BTreeMap<i32, u32>>>>,
     ammo: BTreeMap<i32, u32>,
+    /// When it was last asked for.
+    asked: Instant,
 }
 
+/// How long unasked for before the names are read again: less than a world takes to go idle.
+const QUIET: Duration = Duration::from_secs(60);
+
 /// Reads what the first faux player needs on a thread of its own: the tiers' levels
-/// ([`tier_for_level`]) and the plainest ammunition. Whether that is done.
+/// ([`tier_for_level`]), the plainest ammunition and what augmentations cost, whose names an idle
+/// world forgets, so they are read again after a quiet spell. Whether that is done.
 pub fn prepare(w: &mut World) -> bool {
     static READING: Mutex<BTreeMap<EraId, Reading>> = Mutex::new(BTreeMap::new());
     let era = w.era.id;
     let mut reading = READING
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let this = reading.entry(era).or_insert_with(|| {
+    let known = reading.get(&era);
+    if known.is_none_or(|r| r.thread.is_none() && r.asked.elapsed() > QUIET) {
         let source = Source::of(w);
+        let ammo = known.map(|r| r.ammo.clone()).unwrap_or_default();
+        let read = ammo.is_empty();
         let thread = std::thread::Builder::new().name("Battle Gear".into());
         let thread = thread.spawn(move || {
             tier_in(&source, 1);
-            empyrean_world::ai_players::plainest_ammo(&*source.content)
+            let _ = super::extras::costs(&*source.content);
+            read.then(|| empyrean_world::ai_players::plainest_ammo(&*source.content))
         });
-        Reading {
+        let this = Reading {
             thread: thread.ok(),
-            ammo: BTreeMap::new(),
-        }
-    });
+            ammo,
+            asked: Instant::now(),
+        };
+        reading.insert(era, this);
+    }
+    let Some(this) = reading.get_mut(&era) else {
+        return true;
+    };
+    this.asked = Instant::now();
     if this.thread.as_ref().is_some_and(|t| !t.is_finished()) {
         return false;
     }
     // One that failed leaves each to be read as it is needed.
-    if let Some(Ok(ammo)) = this.thread.take().map(std::thread::JoinHandle::join) {
+    if let Some(Ok(Some(ammo))) = this.thread.take().map(std::thread::JoinHandle::join) {
         this.ammo = ammo;
     }
     empyrean_world::ai_players::know_ammo(w, &this.ammo);

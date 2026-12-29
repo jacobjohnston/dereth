@@ -521,7 +521,7 @@ fn a_mem_shard_rollback_puts_back_exactly_what_the_batch_changed() {
     );
 }
 
-/// Divergence: V-staged-battles
+/// Divergence: V-faux-player-battles
 #[test]
 fn what_is_kept_out_of_the_shard_is_never_written() {
     let mut h = handle(Box::new(SqliteShard::open_in_memory().unwrap()));

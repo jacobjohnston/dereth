@@ -1,6 +1,6 @@
 //! `battle`: stages a battle for a load test, says how it goes and clears it away, and the maker
 //! of its faux players, built as playtest characters are and saved nowhere. Not ACE
-//! (V-staged-battles).
+//! (V-faux-player-battles).
 
 use std::collections::BTreeMap;
 

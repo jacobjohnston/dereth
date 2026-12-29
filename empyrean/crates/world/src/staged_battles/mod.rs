@@ -1,5 +1,5 @@
 //! Staged battles: `@battle` fields a crowd of monsters against creatures and faux players for a
-//! load test, keeps it topped up, and clears it away. Not ACE (V-staged-battles).
+//! load test, keeps it topped up, and clears it away. Not ACE (V-faux-player-battles).
 //!
 //! Everything in a battle exists in memory only: each thing's id is kept out of the shard
 //! ([`empyrean_store::serialized_shard_database::ShardHandle::keep_out`]), so nothing is left to

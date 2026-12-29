@@ -20,7 +20,7 @@
 use dereth_progression::gear::{self as rule, Requirement, Slot};
 use dereth_progression::order::{Gear, Order};
 use dereth_progression::{Build, Tables};
-use empyrean_common::era::{EraId, LootRules};
+use empyrean_common::era::{EraId, EraRules, LootRules};
 use empyrean_common::random::with_seed;
 use empyrean_content::models::world::TreasureDeath;
 use empyrean_content::WorldDatabase;
@@ -37,7 +37,7 @@ use empyrean_world::factories::world_object_factory::create_new_world_object_by_
 use empyrean_world::world_objects::world_object::WorldObject;
 use empyrean_world::World;
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// The slots a suit covers: head, hands, feet, and the six armor slots of the body.
 pub const ARMOR_SLOTS: u32 = rule::ARMOR_LOCATIONS;
@@ -130,40 +130,6 @@ pub fn wield_text(t: &Tables<'_>, item: &Biota) -> String {
         .join(", ")
 }
 
-/// Each tier's creatures' median level, worked out once for each era's world.
-static MEDIANS: Mutex<BTreeMap<EraId, [u32; 8]>> = Mutex::new(BTreeMap::new());
-
-fn medians(content: &dyn WorldDatabase) -> [u32; 8] {
-    let deaths = content.get_all_treasure_death();
-    let mut creatures = Vec::new();
-    for weenie in content.get_all_weenies() {
-        if weenie.r#type != WeenieType::Creature.0.cast_signed() {
-            continue;
-        }
-        let Some(level) = weenie
-            .weenie_properties_int
-            .iter()
-            .find(|p| p.r#type == PropertyInt::Level.0)
-            .and_then(|p| u32::try_from(p.value).ok())
-        else {
-            continue;
-        };
-        for d in weenie
-            .weenie_properties_did
-            .iter()
-            .filter(|d| d.r#type == PropertyDataId::DeathTreasureType.0)
-        {
-            if let Some(tier) = deaths
-                .get(&d.value)
-                .and_then(|t| u32::try_from(t.tier).ok())
-            {
-                creatures.push((level, tier));
-            }
-        }
-    }
-    rule::level_medians(creatures)
-}
-
 /// What a battle's first faux player needs that takes the whole world database's reading.
 struct Reading {
     thread: Option<std::thread::JoinHandle<BTreeMap<i32, u32>>>,
@@ -179,15 +145,11 @@ pub fn prepare(w: &mut World) -> bool {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let this = reading.entry(era).or_insert_with(|| {
-        let content = std::sync::Arc::clone(&w.content);
+        let source = Source::of(w);
         let thread = std::thread::Builder::new().name("Battle Gear".into());
         let thread = thread.spawn(move || {
-            let found = medians(&*content);
-            MEDIANS
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .insert(era, found);
-            empyrean_world::ai_players::plainest_ammo(&*content)
+            tier_in(&source, 1);
+            empyrean_world::ai_players::plainest_ammo(&*source.content)
         });
         Reading {
             thread: thread.ok(),
@@ -210,12 +172,59 @@ pub fn prepare(w: &mut World) -> bool {
 /// once for each era's world).
 #[must_use]
 pub fn tier_for_level(w: &World, level: u32) -> u32 {
+    tier_in(&Source::of(w), level)
+}
+
+/// The part of the world the tiers are read from, which a thread of its own can hold.
+struct Source {
+    era: &'static EraRules,
+    content: Arc<dyn WorldDatabase>,
+}
+
+impl Source {
+    fn of(w: &World) -> Self {
+        Self {
+            era: w.era,
+            content: Arc::clone(&w.content),
+        }
+    }
+}
+
+fn tier_in(w: &Source, level: u32) -> u32 {
+    static MEDIANS: Mutex<BTreeMap<EraId, [u32; 8]>> = Mutex::new(BTreeMap::new());
     let mut known = MEDIANS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let medians = known
-        .entry(w.era.id)
-        .or_insert_with(|| medians(&*w.content));
+    let medians = known.entry(w.era.id).or_insert_with(|| {
+        let deaths = w.content.get_all_treasure_death();
+        let mut creatures = Vec::new();
+        for weenie in w.content.get_all_weenies() {
+            if weenie.r#type != WeenieType::Creature.0.cast_signed() {
+                continue;
+            }
+            let Some(level) = weenie
+                .weenie_properties_int
+                .iter()
+                .find(|p| p.r#type == PropertyInt::Level.0)
+                .and_then(|p| u32::try_from(p.value).ok())
+            else {
+                continue;
+            };
+            for d in weenie
+                .weenie_properties_did
+                .iter()
+                .filter(|d| d.r#type == PropertyDataId::DeathTreasureType.0)
+            {
+                if let Some(tier) = deaths
+                    .get(&d.value)
+                    .and_then(|t| u32::try_from(t.tier).ok())
+                {
+                    creatures.push((level, tier));
+                }
+            }
+        }
+        rule::level_medians(creatures)
+    });
     rule::tier_for_level(medians, level)
 }
 

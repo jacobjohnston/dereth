@@ -23,7 +23,7 @@
 //! * [`ShardHandle::synchronous`] runs each job inline, in its own batch, and queues the callback:
 //!   tests stay deterministic and use no threads.
 //!
-//! DIVERGE (V-staged-battles): what [`ShardHandle::keep_out`] names, and what it holds, is never
+//! DIVERGE (V-faux-player-battles): what [`ShardHandle::keep_out`] names, and what it holds, is never
 //! written by a save here.
 //!
 //! [`ShardHandle::base_database`] is ACE's `BaseDatabase` for the synchronous calls the world makes
@@ -184,7 +184,7 @@ pub struct ShardHandle<W: 'static> {
     held: RefCell<Option<Vec<Job<W>>>>,
     done_tx: Sender<Completed<W>>,
     done_rx: Receiver<Completed<W>>,
-    /// Not ACE (V-staged-battles): the object ids no save writes.
+    /// Not ACE (V-faux-player-battles): the object ids no save writes.
     kept_out: HashSet<u32>,
 }
 
@@ -377,7 +377,7 @@ impl<W: 'static> ShardHandle<W> {
         }
     }
 
-    /// Not ACE (V-staged-battles): object `id` exists in memory only. No save writes it, its
+    /// Not ACE (V-faux-player-battles): object `id` exists in memory only. No save writes it, its
     /// character record or anything it holds, and the save reports success.
     pub fn keep_out(&mut self, id: u32) {
         self.kept_out.insert(id);

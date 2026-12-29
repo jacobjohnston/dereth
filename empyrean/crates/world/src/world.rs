@@ -112,6 +112,8 @@ pub struct World {
     pub era: &'static empyrean_common::era::EraRules,
     /// Not ACE: `[portal_storms]`.
     pub portal_storm_config: empyrean_common::master_configuration::PortalStormConfiguration,
+    /// Not ACE: the staged battle, if one is on (see `crate::staged_battles`).
+    pub staged_battles: crate::staged_battles::StagedBattlesState,
     /// Not ACE: each landblock's portal storm, while it has one.
     pub portal_storms: std::collections::HashMap<
         empyrean_entity::LandblockId,
@@ -139,8 +141,6 @@ pub struct World {
     pub world_lists: Option<crate::managers::world_lists::Lists>,
     /// Not ACE: the AI Players (see `crate::ai_players`).
     pub ai_players: crate::ai_players::AiPlayersState,
-    /// Not ACE: the staged battle, if one is on (see `crate::staged_battles`).
-    pub staged_battles: crate::staged_battles::StagedBattlesState,
 }
 
 /// `DatabaseManager.Authentication` and `DatabaseManager.AutoPromoteNextAccountToAdmin`.
@@ -239,6 +239,7 @@ impl World {
             era: empyrean_common::era::current(),
             portal_storm_config: empyrean_common::config_manager::ConfigManager::try_config()
                 .map_or_else(Default::default, |c| c.portal_storms),
+            staged_battles: crate::staged_battles::StagedBattlesState::default(),
             portal_storms: std::collections::HashMap::new(),
             spell_economy: Default::default(),
             cast_potency: None,
@@ -248,7 +249,6 @@ impl World {
             second_heritage_skills: std::sync::OnceLock::new(),
             world_lists: None,
             ai_players: crate::ai_players::AiPlayersState::default(),
-            staged_battles: crate::staged_battles::StagedBattlesState::default(),
         }
     }
 }

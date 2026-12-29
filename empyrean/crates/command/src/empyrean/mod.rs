@@ -27,8 +27,8 @@
 //!   brought into an account here, when the operator allows it.
 //! - [`treasure`]: `import-treasure` and `roll-treasure`, new names: a world builder's loot tables
 //!   imported into the running world, and one drawn without anything made in it.
+//! - [`staged_battles`]: `battle`, a new name: the staged battles started, stopped and reported on.
 //! - [`ai_players`]: `aiplayers`, a new name: the AI Players switched on and off.
-//! - [`battle`]: `battle`, a new name: the staged battles started, stopped and reported on.
 //! - [`command_table`]: no command of its own: ACE's rows that are left out of the table, and
 //!   those given a description, usage, flags or parameter count of our own.
 //!
@@ -39,7 +39,6 @@
 //! behaviour is ACE's, it forwards to the ported handler rather than copying it.
 
 pub mod ai_players;
-pub mod battle;
 pub mod character_file;
 pub mod command_table;
 pub mod dn;
@@ -50,6 +49,7 @@ pub mod report_bug;
 pub mod reset_property;
 pub mod save_world;
 pub mod source;
+pub mod staged_battles;
 pub mod treasure;
 
 use crate::command_handler_info::CommandHandlerInfo;
@@ -66,8 +66,8 @@ pub fn command_handlers() -> Vec<CommandHandlerInfo> {
     all.extend(save_world::command_handlers());
     all.extend(reset_property::command_handlers());
     all.extend(character_file::command_handlers());
+    all.extend(staged_battles::command_handlers());
     all.extend(treasure::command_handlers());
     all.extend(ai_players::command_handlers());
-    all.extend(battle::command_handlers());
     all
 }

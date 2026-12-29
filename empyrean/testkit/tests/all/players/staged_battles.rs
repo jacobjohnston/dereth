@@ -1,4 +1,4 @@
-//! Divergence: V-staged-battles
+//! Divergence: V-faux-player-battles
 //! Staged battles: many monsters against creature fighters and faux players. Not ACE.
 
 #[cfg(feature = "real-content")]
@@ -254,7 +254,7 @@ mod real {
         );
     }
 
-    /// Divergence: V-staged-battles
+    /// Divergence: V-faux-player-battles
     #[test]
     fn a_client_is_told_everything_in_a_battle_is_gone() {
         let mut l = outside_holtburg();

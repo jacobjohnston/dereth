@@ -5613,6 +5613,19 @@ pub static DIVERGENCES: &[Divergence] = &[
         tests: "`empyrean-world::all::inventory::player_inventory::a_world_can_keep_thrown_weapons_and_shields_apart`",
     },
     Divergence {
+        id: "V-faux-player-battles",
+        kind: "dereth",
+        headline: "The admin command `battle` stages a load test: monsters against creatures and \
+                   faux players, kept topped up until a time limit or a stop. They carry faction \
+                   bits no society has, fight only the other side and any real player who is not \
+                   kept out of it, leave no bodies, loot, experience or kill counts, and are never \
+                   written to the shard. With no battle on, nothing differs.",
+        tests: "`empyrean-testkit::all::players::staged_battles::real::*`, \
+                `empyrean-world::lib::staged_battles::*`, \
+                `empyrean-common::lib::staged_battles::*`, \
+                `empyrean-store::all::persistence::database_thread::what_is_kept_out_of_the_shard_is_never_written`",
+    },
+    Divergence {
         id: "V-first-tinkering-effects",
         kind: "era",
         headline: "A world can give tinkering the smaller effects it began with in July 2002, which \
@@ -5985,19 +5998,6 @@ pub static DIVERGENCES: &[Divergence] = &[
                    It starts at 50 credits, rises to 64 and reaches 70 at Master of Arms.",
         tests: "`empyrean-common::lib::world_rules::tests::the_specialization_limit_is_a_nonnegative_count_of_credits`, \
                 `empyrean-testkit::all::interactions::gems_and_enlightenment::uses::the_gem_counts_the_full_specialization_against_the_worlds_limit`",
-    },
-    Divergence {
-        id: "V-staged-battles",
-        kind: "dereth",
-        headline: "The admin command `battle` stages a load test: monsters against creatures and \
-                   faux players, kept topped up until a time limit or a stop. They carry faction \
-                   bits no society has, fight only the other side and any real player who is not \
-                   kept out of it, leave no bodies, loot, experience or kill counts, and are never \
-                   written to the shard. With no battle on, nothing differs.",
-        tests: "`empyrean-testkit::all::players::staged_battles::real::*`, \
-                `empyrean-world::lib::staged_battles::*`, \
-                `empyrean-common::lib::staged_battles::*`, \
-                `empyrean-store::all::persistence::database_thread::what_is_kept_out_of_the_shard_is_never_written`",
     },
     Divergence {
         id: "V-stamina-and-mana-drain-share",

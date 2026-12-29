@@ -158,7 +158,10 @@ pub fn player_on_death(
             .map_or(ObjectGuid::INVALID, |l| l.guid),
     );
 
-    log::info!("[CORPSE] {nearby_msg}");
+    // Not ACE: a staged battle's crowd would fill the log.
+    if !crate::staged_battles::is_member(w, this) {
+        log::info!("[CORPSE] {nearby_msg}");
+    }
 
     let mut exclude_players: Vec<ObjectGuid> = Vec::new();
 
@@ -349,7 +352,9 @@ pub fn player_die(
     if let Some(top_damager) = &top_damager {
         obj_mut(w, this).set_killer_id(Some(top_damager.guid.full()));
     }
-    crate::ai_players::journal::died(w, this, top_damager.as_ref().map(|t| t.guid));
+    if !crate::staged_battles::is_member(w, this) {
+        crate::ai_players::journal::died(w, this, top_damager.as_ref().map(|t| t.guid));
+    }
 
     // broadcast death animation
     // `var deathAnim = new Motion(MotionStance.NonCombat, MotionCommand.Dead); EnqueueBroadcastMotion(deathAnim);`
@@ -415,6 +420,10 @@ pub fn player_die(
     die_chain.add_delay_seconds(w, f64::from(anim_length + 1.0f32));
 
     die_chain.add_action(Actor::Object(this), move |w| {
+        // Not ACE: a staged battle's faux player goes, leaving no body.
+        if crate::staged_battles::fell(w, this) {
+            return;
+        }
         creature_death::create_corpse(w, this, top_damager.as_ref(), had_vitae);
 
         thread_safe_teleport_on_death(w, this); // enter portal space

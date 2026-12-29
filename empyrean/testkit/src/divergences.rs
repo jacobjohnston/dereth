@@ -5987,6 +5987,19 @@ pub static DIVERGENCES: &[Divergence] = &[
                 `empyrean-testkit::all::interactions::gems_and_enlightenment::uses::the_gem_counts_the_full_specialization_against_the_worlds_limit`",
     },
     Divergence {
+        id: "V-staged-battles",
+        kind: "dereth",
+        headline: "The admin command `battle` stages a load test: monsters against creatures and \
+                   faux players, kept topped up until a time limit or a stop. They carry faction \
+                   bits no society has, fight only the other side and any real player who is not \
+                   kept out of it, leave no bodies, loot, experience or kill counts, and are never \
+                   written to the shard. With no battle on, nothing differs.",
+        tests: "`empyrean-testkit::all::players::staged_battles::real::*`, \
+                `empyrean-world::lib::staged_battles::*`, \
+                `empyrean-common::lib::staged_battles::*`, \
+                `empyrean-store::all::persistence::database_thread::what_is_kept_out_of_the_shard_is_never_written`",
+    },
+    Divergence {
         id: "V-stamina-and-mana-drain-share",
         kind: "retail",
         headline: "Drain Stamina and Drain Mana Other I to III take 25% of the target's pool, as \

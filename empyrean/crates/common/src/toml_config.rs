@@ -819,6 +819,23 @@ pub const SECTIONS: &[Section] = &[
         ],
     },
     Section {
+        toml: &["staged_battles"],
+        ace: &["StagedBattles"],
+        array: false,
+        help: "Staged battles: crowds of monsters and faux players that @battle fields for a load test\n\
+               and clears away again. Nothing in one is ever saved.",
+        keys: &[Key {
+            unset: "\"staged-battles.toml\"",
+            ..e(
+                "presets_file",
+                "PresetsFile",
+                "A file of battles, relative to the folder the server runs in and read again each time\n\
+                 one is started. Its battles go over the built-in ones of the same name; @battle list\n\
+                 names them all. The built-in file is crates/common/src/staged-battles.toml.",
+            )
+        }],
+    },
+    Section {
         toml: &["ai_chat"],
         ace: &["AiChat"],
         array: false,

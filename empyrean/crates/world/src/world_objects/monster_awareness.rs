@@ -313,7 +313,9 @@ pub fn get_attack_targets(w: &mut World, this: ObjectGuid) -> Vec<ObjectGuid> {
         }
 
         // Not ACE's: an AI Player just come into the world is no target.
-        if crate::ai_players::untouchable(w, creature.full()) {
+        if crate::ai_players::untouchable(w, creature.full())
+            || crate::staged_battles::apart(w, this, creature)
+        {
             continue;
         }
 
@@ -520,7 +522,9 @@ pub fn check_targets_inner(w: &mut World, this: ObjectGuid) {
         }
 
         // Not ACE's: an AI Player just come into the world is no target.
-        if crate::ai_players::untouchable(w, creature.full()) {
+        if crate::ai_players::untouchable(w, creature.full())
+            || crate::staged_battles::apart(w, this, creature)
+        {
             continue;
         }
 

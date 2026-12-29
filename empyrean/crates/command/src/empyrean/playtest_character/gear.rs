@@ -23,6 +23,7 @@ use dereth_progression::{Build, Tables};
 use empyrean_common::era::{EraId, LootRules};
 use empyrean_common::random::with_seed;
 use empyrean_content::models::world::TreasureDeath;
+use empyrean_content::WorldDatabase;
 use empyrean_entity::enums::{PropertyDataId, PropertyInt, PropertyString, WeenieType};
 use empyrean_entity::Biota;
 use empyrean_tables::enums::{
@@ -129,45 +130,92 @@ pub fn wield_text(t: &Tables<'_>, item: &Biota) -> String {
         .join(", ")
 }
 
+/// Each tier's creatures' median level, worked out once for each era's world.
+static MEDIANS: Mutex<BTreeMap<EraId, [u32; 8]>> = Mutex::new(BTreeMap::new());
+
+fn medians(content: &dyn WorldDatabase) -> [u32; 8] {
+    let deaths = content.get_all_treasure_death();
+    let mut creatures = Vec::new();
+    for weenie in content.get_all_weenies() {
+        if weenie.r#type != WeenieType::Creature.0.cast_signed() {
+            continue;
+        }
+        let Some(level) = weenie
+            .weenie_properties_int
+            .iter()
+            .find(|p| p.r#type == PropertyInt::Level.0)
+            .and_then(|p| u32::try_from(p.value).ok())
+        else {
+            continue;
+        };
+        for d in weenie
+            .weenie_properties_did
+            .iter()
+            .filter(|d| d.r#type == PropertyDataId::DeathTreasureType.0)
+        {
+            if let Some(tier) = deaths
+                .get(&d.value)
+                .and_then(|t| u32::try_from(t.tier).ok())
+            {
+                creatures.push((level, tier));
+            }
+        }
+    }
+    rule::level_medians(creatures)
+}
+
+/// What a battle's first faux player needs that takes the whole world database's reading.
+struct Reading {
+    thread: Option<std::thread::JoinHandle<BTreeMap<i32, u32>>>,
+    ammo: BTreeMap<i32, u32>,
+}
+
+/// Reads what the first faux player needs on a thread of its own: the tiers' levels
+/// ([`tier_for_level`]) and the plainest ammunition. Whether that is done.
+pub fn prepare(w: &mut World) -> bool {
+    static READING: Mutex<BTreeMap<EraId, Reading>> = Mutex::new(BTreeMap::new());
+    let era = w.era.id;
+    let mut reading = READING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let this = reading.entry(era).or_insert_with(|| {
+        let content = std::sync::Arc::clone(&w.content);
+        let thread = std::thread::Builder::new().name("Battle Gear".into());
+        let thread = thread.spawn(move || {
+            let found = medians(&*content);
+            MEDIANS
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(era, found);
+            empyrean_world::ai_players::plainest_ammo(&*content)
+        });
+        Reading {
+            thread: thread.ok(),
+            ammo: BTreeMap::new(),
+        }
+    });
+    if this.thread.as_ref().is_some_and(|t| !t.is_finished()) {
+        return false;
+    }
+    // One that failed leaves each to be read as it is needed.
+    if let Some(Ok(ammo)) = this.thread.take().map(std::thread::JoinHandle::join) {
+        this.ammo = ammo;
+    }
+    empyrean_world::ai_players::know_ammo(w, &this.ammo);
+    true
+}
+
 /// The tier a character of `level` hunts at: the highest tier whose creatures' median level is
 /// at or below it, from the world database's creatures and their death treasures (worked out
 /// once for each era's world).
 #[must_use]
 pub fn tier_for_level(w: &World, level: u32) -> u32 {
-    static MEDIANS: Mutex<BTreeMap<EraId, [u32; 8]>> = Mutex::new(BTreeMap::new());
     let mut known = MEDIANS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let medians = known.entry(w.era.id).or_insert_with(|| {
-        let deaths = w.content.get_all_treasure_death();
-        let mut creatures = Vec::new();
-        for weenie in w.content.get_all_weenies() {
-            if weenie.r#type != WeenieType::Creature.0.cast_signed() {
-                continue;
-            }
-            let Some(level) = weenie
-                .weenie_properties_int
-                .iter()
-                .find(|p| p.r#type == PropertyInt::Level.0)
-                .and_then(|p| u32::try_from(p.value).ok())
-            else {
-                continue;
-            };
-            for d in weenie
-                .weenie_properties_did
-                .iter()
-                .filter(|d| d.r#type == PropertyDataId::DeathTreasureType.0)
-            {
-                if let Some(tier) = deaths
-                    .get(&d.value)
-                    .and_then(|t| u32::try_from(t.tier).ok())
-                {
-                    creatures.push((level, tier));
-                }
-            }
-        }
-        rule::level_medians(creatures)
-    });
+    let medians = known
+        .entry(w.era.id)
+        .or_insert_with(|| medians(&*w.content));
     rule::tier_for_level(medians, level)
 }
 

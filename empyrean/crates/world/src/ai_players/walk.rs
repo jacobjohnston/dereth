@@ -116,7 +116,7 @@ pub fn ground_at(w: &World, x: f32, y: f32, heading: f32) -> Position {
     p
 }
 
-fn wire(p: &Position) -> PositionWire {
+pub(crate) fn wire(p: &Position) -> PositionWire {
     PositionWire {
         objcell_id: p.cell(),
         frame: Frame {
@@ -166,14 +166,19 @@ const SETTLE: f64 = 0.8;
 /// The movement timestamps AI Player `id`'s client sends: its character's own, as the server last
 /// sent them.
 fn stamps(w: &mut World, id: u32) -> MoveTimestamps {
-    use crate::network::game_messages::game_message::ushort_sequence;
-    use crate::network::sequence::sequence_type::SequenceType as S;
     let p = w
         .ai_players
         .bots
         .get(&id)
         .and_then(|b| w.sessions.player(b.session));
-    let Some(o) = p.and_then(|p| w.objects.get_mut(p)) else {
+    p.map_or_else(MoveTimestamps::default, |p| stamps_of(w, p))
+}
+
+/// Character `p`'s own movement timestamps, as the server last sent them.
+pub(crate) fn stamps_of(w: &mut World, p: ObjectGuid) -> MoveTimestamps {
+    use crate::network::game_messages::game_message::ushort_sequence;
+    use crate::network::sequence::sequence_type::SequenceType as S;
+    let Some(o) = w.objects.get_mut(p) else {
         return MoveTimestamps::default();
     };
     let mut of = |t| ushort_sequence(&o.sequences.get_current_sequence(t));
@@ -202,14 +207,25 @@ fn motion(w: &mut World, id: u32, at: &Position, raw_motion_state: RawMotionStat
     send(w, id, &m);
 }
 
-fn run(w: &mut World, id: u32, at: &Position) {
-    let raw = RawMotionState {
+/// The motion of a run forward, and of standing still.
+pub(crate) fn running() -> RawMotionState {
+    RawMotionState {
         current_holdkey: Some(HOLD_RUN),
         forward_command: Some(WALK_FORWARD),
         forward_holdkey: Some(HOLD_RUN),
         ..RawMotionState::default()
-    };
-    motion(w, id, at, raw, Gait::Run);
+    }
+}
+
+pub(crate) fn standing() -> RawMotionState {
+    RawMotionState {
+        current_holdkey: Some(HOLD_NONE),
+        ..RawMotionState::default()
+    }
+}
+
+fn run(w: &mut World, id: u32, at: &Position) {
+    motion(w, id, at, running(), Gait::Run);
 }
 
 fn stroll(w: &mut World, id: u32, at: &Position) {
@@ -247,11 +263,7 @@ fn pace(w: &mut World, id: u32, to: &Position, walking: bool) {
 }
 
 fn halt(w: &mut World, id: u32, at: &Position) {
-    let raw = RawMotionState {
-        current_holdkey: Some(HOLD_NONE),
-        ..RawMotionState::default()
-    };
-    motion(w, id, at, raw, Gait::Still);
+    motion(w, id, at, standing(), Gait::Still);
 }
 
 fn moved(w: &mut World, id: u32, at: &Position) {

@@ -1422,6 +1422,11 @@ pub fn get_resistance_type(damage_type: DamageType) -> ResistanceType {
 // ACE: Creature.CanDamage
 #[must_use]
 pub fn can_damage(w: &World, this: ObjectGuid, target: ObjectGuid) -> bool {
+    // Not ACE's: a staged battle's creatures harm only who they fight.
+    if crate::staged_battles::apart(w, this, target) {
+        return false;
+    }
+
     if is_player(w, target) {
         // monster attacking player
         return true; // other checks handled elsewhere
@@ -1514,7 +1519,9 @@ pub fn alert_monster(w: &mut World, this: ObjectGuid, monster: ObjectGuid) -> bo
     }
 
     // Not ACE's: an AI Player just come into the world alerts no monster.
-    if crate::ai_players::untouchable(w, this.full()) {
+    if crate::ai_players::untouchable(w, this.full())
+        || crate::staged_battles::apart(w, monster, this)
+    {
         return false;
     }
 

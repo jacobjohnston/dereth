@@ -156,6 +156,7 @@ pub fn melee_attack(w: &mut World, this: ObjectGuid) -> f32 {
                 || monster_combat::is_dead(me)
                 || target_dead
                 || crate::ai_players::untouchable(w, target.full())
+                || crate::staged_battles::apart(w, this, target)
             {
                 return;
             }

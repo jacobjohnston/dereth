@@ -522,6 +522,11 @@ phasing_off_blocks = []
 # Seconds an AI Player stays once no real player is within 6 km.
 leave_after_seconds = 300
 
+# default: 60 (Empyrean only)
+# Seconds after the last real player goes offline that every AI Player but the
+# Advocates leaves.
+leave_when_empty_seconds = 60
+
 # default: 150 (Empyrean only)
 # The most AI Players in the world at once.
 max_total = 150
@@ -592,6 +597,17 @@ advocate_max_grant_level = 0
 # asked, applied at once without casting: level 5 spells in starter towns, 6 in
 # others, 7 in the hardest where the world has them. 0 for none.
 advocate_max_buff_level = 7
+
+# ----------------------------------------------------------------------------------------------
+[staged_battles]
+# Staged battles: crowds of monsters and faux players that @battle fields for a load test
+# and clears away again. Nothing in one is ever saved.
+
+# default: "" (Empyrean only)
+# A file of battles, relative to the folder the server runs in and read again each time
+# one is started. Its battles go over the built-in ones of the same name; @battle list
+# names them all. The built-in file is crates/common/src/staged-battles.toml.
+presets_file = ""
 
 # ----------------------------------------------------------------------------------------------
 [ai_chat]

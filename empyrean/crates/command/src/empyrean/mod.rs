@@ -28,6 +28,7 @@
 //! - [`treasure`]: `import-treasure` and `roll-treasure`, new names: a world builder's loot tables
 //!   imported into the running world, and one drawn without anything made in it.
 //! - [`ai_players`]: `aiplayers`, a new name: the AI Players switched on and off.
+//! - [`battle`]: `battle`, a new name: the staged battles started, stopped and reported on.
 //! - [`command_table`]: no command of its own: ACE's rows that are left out of the table, and
 //!   those given a description, usage, flags or parameter count of our own.
 //!
@@ -38,6 +39,7 @@
 //! behaviour is ACE's, it forwards to the ported handler rather than copying it.
 
 pub mod ai_players;
+pub mod battle;
 pub mod character_file;
 pub mod command_table;
 pub mod dn;
@@ -66,5 +68,6 @@ pub fn command_handlers() -> Vec<CommandHandlerInfo> {
     all.extend(character_file::command_handlers());
     all.extend(treasure::command_handlers());
     all.extend(ai_players::command_handlers());
+    all.extend(battle::command_handlers());
     all
 }

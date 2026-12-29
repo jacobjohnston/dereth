@@ -373,6 +373,9 @@ pub fn new_dynamic_guid(w: &mut World) -> ObjectGuid {
 // ACE: GuidManager.RecycleDynamicGuid
 /// Guid will be added to the recycle queue, and available for use after `recycleTime`.
 pub fn recycle_dynamic_guid(w: &mut World, guid: ObjectGuid) {
+    // Not ACE: whatever has the id next is saved, and in no battle.
+    w.shard.let_in(guid.full());
+    crate::staged_battles::forget(w, guid);
     let now = w.now.utc;
     dynamic_alloc(w).recycle(guid.full(), now);
 }

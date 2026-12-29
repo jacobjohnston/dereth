@@ -23,12 +23,15 @@
 //! * [`ShardHandle::synchronous`] runs each job inline, in its own batch, and queues the callback:
 //!   tests stay deterministic and use no threads.
 //!
+//! DIVERGE (V-staged-battles): what [`ShardHandle::keep_out`] names, and what it holds, is never
+//! written by a save here.
+//!
 //! [`ShardHandle::base_database`] is ACE's `BaseDatabase` for the synchronous calls the world makes
 //! directly (landblock loads, houses, allegiances). It takes the same lock as the database thread,
 //! so it waits for at most the batch in progress.
 
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -37,7 +40,7 @@ use std::thread::JoinHandle;
 
 use empyrean_common::clock::Clock;
 use empyrean_common::dotnet::datetime::TimeSpan;
-use empyrean_entity::enums::AccessLevel;
+use empyrean_entity::enums::{AccessLevel, PropertyInstanceId};
 
 use crate::entity::PossessedBiotas;
 use crate::error::StoreError;
@@ -181,6 +184,8 @@ pub struct ShardHandle<W: 'static> {
     held: RefCell<Option<Vec<Job<W>>>>,
     done_tx: Sender<Completed<W>>,
     done_rx: Receiver<Completed<W>>,
+    /// Not ACE (V-staged-battles): the object ids no save writes.
+    kept_out: HashSet<u32>,
 }
 
 impl<W: 'static> std::fmt::Debug for ShardHandle<W> {
@@ -368,6 +373,45 @@ impl<W: 'static> ShardHandle<W> {
             held: RefCell::new(None),
             done_tx,
             done_rx,
+            kept_out: HashSet::new(),
+        }
+    }
+
+    /// Not ACE (V-staged-battles): object `id` exists in memory only. No save writes it, its
+    /// character record or anything it holds, and the save reports success.
+    pub fn keep_out(&mut self, id: u32) {
+        self.kept_out.insert(id);
+    }
+
+    /// Not ACE: `id` may be saved again (its object is gone and the id is free).
+    pub fn let_in(&mut self, id: u32) {
+        if !self.kept_out.is_empty() {
+            self.kept_out.remove(&id);
+        }
+    }
+
+    /// Not ACE: whether no save writes object `id`.
+    #[must_use]
+    pub fn is_kept_out(&self, id: u32) -> bool {
+        !self.kept_out.is_empty() && self.kept_out.contains(&id)
+    }
+
+    /// Not ACE: whether `biota`, or what holds it, is kept out.
+    fn skips(&self, biota: &empyrean_entity::Biota) -> bool {
+        if self.kept_out.is_empty() {
+            return false;
+        }
+        self.kept_out.contains(&biota.id)
+            || [PropertyInstanceId::Container, PropertyInstanceId::Wielder]
+                .into_iter()
+                .filter_map(|k| biota.get_property(k))
+                .any(|holder| self.kept_out.contains(&holder))
+    }
+
+    /// Reports success to a skipped save's callback.
+    fn skipped(&self, callback: Option<Callback<W, bool>>) {
+        if let Some(cb) = callback {
+            let _ = self.done_tx.send(Box::new(move |w: &mut W| cb(w, true)));
         }
     }
 
@@ -627,6 +671,10 @@ impl<W: 'static> ShardHandle<W> {
     // ACE: SerializedShardDatabase.SaveBiota
     /// Saves a snapshot of an entity biota.
     pub fn save_biota(&self, biota: empyrean_entity::Biota, callback: Option<Callback<W, bool>>) {
+        if self.skips(&biota) {
+            self.skipped(callback);
+            return;
+        }
         self.write(move |db| db.save_biota(&mut biota.clone(), false), callback);
     }
 
@@ -634,10 +682,17 @@ impl<W: 'static> ShardHandle<W> {
     /// Saves snapshots of several entity biotas.
     pub fn save_biotas_in_parallel(
         &self,
-        biotas: Vec<empyrean_entity::Biota>,
+        mut biotas: Vec<empyrean_entity::Biota>,
         callback: Option<Callback<W, bool>>,
         do_not_add_to_cache: bool,
     ) {
+        if !self.kept_out.is_empty() && !biotas.is_empty() {
+            biotas.retain(|b| !self.skips(b));
+            if biotas.is_empty() {
+                self.skipped(callback);
+                return;
+            }
+        }
         self.write(
             move |db| db.save_biotas_in_parallel(&mut biotas.clone(), do_not_add_to_cache),
             callback,
@@ -780,6 +835,10 @@ impl<W: 'static> ShardHandle<W> {
     // ACE: SerializedShardDatabase.SaveCharacter
     /// Saves a snapshot of a character.
     pub fn save_character(&self, character: Character, callback: Option<Callback<W, bool>>) {
+        if self.is_kept_out(character.id) {
+            self.skipped(callback);
+            return;
+        }
         self.write(move |db| db.save_character(&character), callback);
     }
 
@@ -820,6 +879,10 @@ impl<W: 'static> ShardHandle<W> {
         new_name: String,
         callback: Option<Callback<W, bool>>,
     ) {
+        if self.is_kept_out(character.id) {
+            self.skipped(callback);
+            return;
+        }
         self.write(
             move |db| db.rename_character(&mut character.clone(), &new_name),
             callback,
@@ -850,6 +913,10 @@ impl<W: 'static> ShardHandle<W> {
         character: Character,
         callback: Option<Callback<W, bool>>,
     ) {
+        if self.is_kept_out(character.id) {
+            self.skipped(callback);
+            return;
+        }
         self.write(
             move |db| {
                 db.add_character_in_parallel(

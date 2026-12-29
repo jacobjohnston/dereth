@@ -14,6 +14,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 
 ## Unreleased
 - The messages only Pyreal reads (AI fellows, Advocate waypoints and journal notes) now share one message type with a version, so a world can tell an older Pyreal to update.
+- `@battle` stages a large fight for a load test, monsters against creatures and spell-casting faux players, and clears it away again; nothing in it is saved.
 
 ## 0.7.0 (2026-12-30)
 

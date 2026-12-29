@@ -526,6 +526,9 @@ pub fn set_enabled(w: &mut World, on: bool) {
 /// Whether character `guid` is an AI Player.
 #[must_use]
 pub fn is_ai_player(w: &World, guid: u32) -> bool {
+    if crate::staged_battles::is_faux_player(w, guid) {
+        return true;
+    }
     let Some(account) = w.ai_players.account_id else {
         return false;
     };
@@ -936,7 +939,7 @@ fn teleporting(w: &World, p: ObjectGuid) -> bool {
 }
 
 /// What `GameActionLoginComplete` does for a client that has left portal space.
-fn login_complete(w: &mut World, p: ObjectGuid) {
+pub(crate) fn login_complete(w: &mut World, p: ObjectGuid) {
     player_location::on_teleport_complete(w, p);
     let first = w
         .objects
@@ -1123,7 +1126,7 @@ fn learn_spells(w: &mut World, p: ObjectGuid) {
 }
 
 /// An AI Player never runs short of mana.
-fn resupply(w: &mut World, p: ObjectGuid) {
+pub(crate) fn resupply(w: &mut World, p: ObjectGuid) {
     let Some(o) = w.objects.get(p) else { return };
     if crate::world_objects::monster_combat::is_dead(o) {
         return;
@@ -1196,32 +1199,45 @@ pub fn ready_ammo(w: &mut World, p: ObjectGuid) {
 
 /// The plainest ammunition of `ammo_type` (the cheapest the world has), looked up once.
 fn ammo_class(w: &mut World, ammo_type: i32) -> Option<u32> {
-    use empyrean_entity::enums::{PropertyInt, WeenieType};
     if let Some(known) = w.ai_players.ammo.get(&ammo_type) {
         return *known;
     }
-    let found = w
-        .content
-        .get_all_weenies()
-        .into_iter()
-        .filter(|g| g.r#type == WeenieType::Ammunition.0.cast_signed())
-        .filter(|g| {
-            g.weenie_properties_int
-                .iter()
-                .any(|i| i.r#type == PropertyInt::AmmoType.0 && i.value == ammo_type)
-        })
-        .map(|g| {
-            let value = g
-                .weenie_properties_int
-                .iter()
-                .find(|i| i.r#type == PropertyInt::Value.0)
-                .map_or(i32::MAX, |i| i.value);
-            (value, g.class_id)
-        })
-        .min()
-        .map(|(_, class)| class);
+    let found = plainest_ammo(&*w.content).get(&ammo_type).copied();
     w.ai_players.ammo.insert(ammo_type, found);
     found
+}
+
+/// The cheapest ammunition of each type in `content`, which is read whole.
+#[must_use]
+pub fn plainest_ammo(content: &dyn empyrean_content::WorldDatabase) -> BTreeMap<i32, u32> {
+    use empyrean_entity::enums::{PropertyInt, WeenieType};
+    let mut plainest: BTreeMap<i32, (i32, u32)> = BTreeMap::new();
+    for g in content.get_all_weenies() {
+        if g.r#type != WeenieType::Ammunition.0.cast_signed() {
+            continue;
+        }
+        let int = |p: PropertyInt| {
+            let mut all = g.weenie_properties_int.iter();
+            all.find(|i| i.r#type == p.0).map(|i| i.value)
+        };
+        let Some(ammo_type) = int(PropertyInt::AmmoType) else {
+            continue;
+        };
+        let this = (int(PropertyInt::Value).unwrap_or(i32::MAX), g.class_id);
+        let best = plainest.entry(ammo_type).or_insert(this);
+        *best = this.min(*best);
+    }
+    plainest
+        .into_iter()
+        .map(|(k, (_, class))| (k, class))
+        .collect()
+}
+
+/// Has `plainest`, read ahead of its first use, answer for the world's ammunition.
+pub fn know_ammo(w: &mut World, plainest: &BTreeMap<i32, u32>) {
+    for (ammo_type, class) in plainest {
+        w.ai_players.ammo.insert(*ammo_type, Some(*class));
+    }
 }
 
 /// Sends AI Player `id` through a portal to where it would arrive: a spot in town `town`, its

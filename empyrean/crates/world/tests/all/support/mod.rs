@@ -1,6 +1,7 @@
 pub(crate) mod clock_and_object_lifetime;
 pub(crate) mod content_interactions;
 pub(crate) mod creature_world;
+pub(crate) mod damage_feed;
 #[cfg(feature = "real-content")]
 pub(crate) mod ddd_start;
 pub(crate) mod hex;

@@ -58,6 +58,7 @@ use empyrean_world::world_objects::{
 use empyrean_world::World;
 use serde_json::Value;
 
+mod damage_feed;
 mod launch_component_burn;
 
 // ------------------------------------------------------------------------------------ vectors

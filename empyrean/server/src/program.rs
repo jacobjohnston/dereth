@@ -754,7 +754,14 @@ fn run(options: &Options) -> ExitCode {
     // ACE: ModManager.RegisterCommands
     // Not ported: without a mod loader there are no mod commands to register.
 
-    let status = start_status_endpoint(options, &config, &commands, started, portals);
+    let status = start_status_endpoint(
+        options,
+        &config,
+        &commands,
+        started,
+        portals,
+        &portal_content,
+    );
 
     // Not ACE: the admin channel (`server.admin_channel`), never in the updater's health check,
     // which must leave the running server's file alone.
@@ -1561,13 +1568,15 @@ fn published_portals(
 
 /// Not ACE: starts the status endpoint when `--status` or `server.status_address` names an
 /// address. Each request takes its snapshot on the world thread through `commands`. It also
-/// serves `portals`, the world's published portal table, places and map marks, when there are any.
+/// serves `portals`, the world's published portal table, places and map marks, when there are any,
+/// and with `server.publish_weenies` on, `content`'s weenie list.
 fn start_status_endpoint(
     options: &Options,
     config: &MasterConfiguration,
     commands: &Sender<WorldCommand>,
     started: std::time::Instant,
     portals: Option<empyrean_server::portal_table::PortalTable>,
+    content: &Arc<dyn WorldDatabase>,
 ) -> Option<empyrean_server::status_endpoint::StatusEndpoint> {
     use empyrean_server::status_endpoint::{self, StatusSnapshot};
     let addr = match status_endpoint::status_address(
@@ -1605,17 +1614,23 @@ fn start_status_endpoint(
         s.websocket_url.clone_from(&websocket_url);
         Some(s)
     };
-    let publishing = portals.is_some();
-    match status_endpoint::start(addr, allowed_origins, portals, snapshot) {
+    let weenies = config.server.publish_weenies.then(|| {
+        empyrean_server::weenie_list::WeenieList::new(
+            &config.server.world_name,
+            Arc::clone(content),
+        )
+    });
+    let lists = match (portals.is_some(), weenies.is_some()) {
+        (true, true) => ", /health, /portals, /places, /marks and /weenies",
+        (true, false) => ", /health, /portals, /places and /marks",
+        (false, true) => ", /health and /weenies",
+        (false, false) => " and /health",
+    };
+    match status_endpoint::start(addr, allowed_origins, portals, weenies, snapshot) {
         Ok(endpoint) => {
             log::info!(
-                "Status endpoint: http://{}/status{}",
+                "Status endpoint: http://{}/status{lists}",
                 endpoint.local_addr(),
-                if publishing {
-                    ", /health, /portals, /places and /marks"
-                } else {
-                    " and /health"
-                }
             );
             Some(endpoint)
         }

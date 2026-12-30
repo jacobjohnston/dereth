@@ -56,6 +56,10 @@ macro_rules! world_database_api {
                 Vec::new()
             }
 
+            /// Not ACE: every weenie as `get_weenie` reads it, in class id order, one at a time and
+            /// none cached. Nothing for content with no pack.
+            fn for_each_weenie(&self, _f: &mut dyn FnMut(&Weenie)) {}
+
             /// Not ACE (V460): death treasure `data_id` forgotten, so the next read of it reads
             /// the database again; ACE keeps a death treasure it has read.
             fn clear_cached_death_treasure(&self, _data_id: u32) {}
@@ -145,6 +149,10 @@ macro_rules! world_database_api {
                 ids
             }
 
+            fn for_each_weenie(&self, f: &mut dyn FnMut(&Weenie)) {
+                self.base().for_each_weenie(f);
+            }
+
             fn get_landblock_instances_of_type(
                 &self,
                 weenie_type: WeenieType,
@@ -205,6 +213,10 @@ macro_rules! world_database_api {
                     .collect();
                 ids.sort_unstable();
                 ids
+            }
+
+            fn for_each_weenie(&self, f: &mut dyn FnMut(&Weenie)) {
+                self.db().base().for_each_weenie(f);
             }
 
             fn get_landblock_instances_of_type(

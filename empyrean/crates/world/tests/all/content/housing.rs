@@ -599,6 +599,76 @@ fn an_offline_copy_loads_with_its_paid_rent_then_gives_way_to_the_landblock() {
     assert_eq!(house::slum_lord(w, h), Some(ObjectGuid::new(SLUMLORD_GUID)));
 }
 
+/// A landblock that unloads takes its hooks' items out of the store with the hooks, so when it
+/// loads again each hook loads its items from the shard once, with no panic.
+#[test]
+fn a_hooks_items_leave_the_store_with_its_landblock_and_load_again_once() {
+    const ITEM: u32 = 0x8000_0200;
+    let mut ts = TestServer::new();
+    ts.world.content = Arc::new(house_content());
+    land::use_flat_land_with_test_setup(&mut ts.world, &[LB], 47);
+    house_manager::initialize(&mut ts.world);
+    guid_manager::initialize(&mut ts.world, &mut EmptyShard);
+    let w = &mut ts.world;
+
+    // the shard: the owned house, its slumlord, and its hook with an item on it
+    for (wcid, guid) in [
+        (COTTAGE, HOUSE_GUID),
+        (SLUMLORD, SLUMLORD_GUID),
+        (HOOK, HOOK_GUID),
+    ] {
+        let weenie = w.content.get_cached_weenie(wcid).unwrap();
+        let mut o = CtorEnv::with_world(w, |env| {
+            factory::create_world_object(env, Some(weenie), ObjectGuid::new(guid))
+        })
+        .unwrap();
+        o.set_property(PropertyInstanceId::HouseOwner, OWNER);
+        w.shard.save_biota(o.biota.clone(), None);
+    }
+    let weenie = w.content.get_cached_weenie(PYREAL).unwrap();
+    let mut item = CtorEnv::with_world(w, |env| {
+        factory::create_world_object(env, Some(weenie), ObjectGuid::new(ITEM))
+    })
+    .unwrap();
+    item.set_property(PropertyInstanceId::Container, HOOK_GUID);
+    w.shard.save_biota(item.biota.clone(), None);
+
+    let lb_id = house::landblock_id_of_house_guid(HOUSE_GUID);
+    let hook = ObjectGuid::new(HOOK_GUID);
+    landblock_manager::get_landblock(w, lb_id, false, false);
+    ts.advance(0.5);
+    assert_eq!(
+        container::inventory_values(&ts.world, hook),
+        vec![ObjectGuid::new(ITEM)]
+    );
+
+    // dormant after 60 s, unloaded 5 minutes after it was last active
+    ts.advance(65.0);
+    ts.advance(240.0);
+    let w = &mut ts.world;
+    assert!(!landblock_manager::is_loaded(w, lb_id));
+    assert!(w.objects.get(hook).is_none(), "the hook left the store");
+    assert!(
+        w.objects.get(ObjectGuid::new(ITEM)).is_none(),
+        "and its item with it"
+    );
+
+    landblock_manager::get_landblock(w, lb_id, false, false);
+    // an empty world may be updating once a second by now
+    ts.advance(2.0);
+    let w = &mut ts.world;
+    let queue = empyrean_world::entity::actions::i_actor::action_queue_mut(
+        w,
+        empyrean_world::entity::actions::i_actor::Actor::Landblock(lb_id),
+    )
+    .unwrap();
+    assert_eq!(queue.act_exceptions(), 0, "no item is already live");
+    assert_eq!(
+        container::inventory_values(w, hook),
+        vec![ObjectGuid::new(ITEM)]
+    );
+}
+
 // ------------------------------------------------------------------ real content
 
 #[cfg(feature = "real-content")]

@@ -127,6 +127,11 @@ pub fn creature_on_death(
 
     //QuestManager.OnDeath(lastDamager?.TryGetAttacker());
 
+    // Not ACE: whoever falls in a staged battle is worth nothing.
+    if crate::staged_battles::is_member(w, this) {
+        return get_death_message(w, this, last_damager.as_ref(), damage_type, critical_hit);
+    }
+
     let (kill_quest, kill_quest2, kill_quest3) = {
         let o = obj(w, this);
         (o.kill_quest(), o.kill_quest2(), o.kill_quest3())
@@ -221,11 +226,13 @@ pub fn creature_die(
 
     let health = obj(w, this).health();
     dispatch::update_vital::update_vital(w, this, health, 0);
+    // Not ACE: one fallen in a staged battle counts as no kill and leaves no body or loot.
+    let staged = crate::staged_battles::is_member(w, this);
 
     if let Some(top_damager) = &top_damager {
         obj_mut(w, this).set_killer_id(Some(top_damager.guid.full()));
 
-        if top_damager.is_player() {
+        if top_damager.is_player() && !staged {
             if let Some(top_damager_player) = top_damager.try_get_attacker(w) {
                 let o = obj_mut(w, top_damager_player);
                 let kills = o.creature_kills().unwrap_or(0).wrapping_add(1);
@@ -258,7 +265,9 @@ pub fn creature_die(
     die_chain.add_delay_seconds(w, f64::from(death_anim_length));
 
     die_chain.add_action(Actor::Object(this), move |w| {
-        create_corpse(w, this, top_damager.as_ref(), false);
+        if !staged {
+            create_corpse(w, this, top_damager.as_ref(), false);
+        }
         crate::world_objects::world_object::destroy(w, this, true, false);
     });
 

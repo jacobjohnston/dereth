@@ -33,6 +33,7 @@ pre-release leaves it for the final release, and its notes show it as it is);
 - Worlds can serve the Sudden Season winter of December 1999, with snowy land, snow and blizzards in place of rain, and flurries on cloudy days (`[sudden_season] winter`). A retail client shows it from its next start.
 
 - Fixed creatures ending up under dungeon floors after landing or being pushed against steep rock.
+- `@battle` stages a large fight for a load test, monsters against creatures and spell-casting faux players, and clears it away again; nothing in it is saved.
 
 ## 0.7.0 (2026-12-30)
 

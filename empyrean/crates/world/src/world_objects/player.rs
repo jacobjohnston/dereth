@@ -953,7 +953,9 @@ pub fn player_ctor(
             // `Character = character; Session = session;` (the session is found through
             // `Session.Player`, which `session.SetPlayer` sets right after construction).
             // `Account = DatabaseManager.Authentication.GetAccountById(Character.AccountId);`
-            let account = env.w.auth.lock().get_account_by_id(character.account_id);
+            // Not ACE: a staged battle's faux players are on an account no database has.
+            let account = crate::staged_battles::fighters::account(character.account_id)
+                .or_else(|| env.w.auth.lock().get_account_by_id(character.account_id));
             if let Some(p) = o.player.as_mut() {
                 p.player.character = Some(*character);
                 p.player.account = account;

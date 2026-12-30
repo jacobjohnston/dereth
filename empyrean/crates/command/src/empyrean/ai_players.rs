@@ -175,7 +175,7 @@ pub fn handle_ai_players(w: &mut World, session: Option<SessionId>, parameters: 
 }
 
 /// The archetypes a world offers, in a stable order, each as its era can have it.
-fn offered(w: &World) -> Vec<Archetype> {
+pub(super) fn offered(w: &World) -> Vec<Archetype> {
     let allowed = w.era.creation_skills;
     with_tables(w, |t| {
         builtin()
@@ -271,7 +271,7 @@ pub fn build(w: &mut World, account: &str, request: &BotRequest) -> Result<u32, 
 
 /// A look of `heritage` and `gender` drawn from the creation table with `seed`: face, hair and
 /// skin, and the clothes it wears under its armour.
-fn random_look(w: &World, heritage: u32, gender: u32, seed: u64) -> Option<Appearance> {
+pub(super) fn random_look(w: &World, heritage: u32, gender: u32, seed: u64) -> Option<Appearance> {
     let cg = w.dats.portal_dat().char_gen();
     let sex = cg.heritage_groups.get(&heritage)?.sexes.get(&gender)?;
     let mut state = seed | 1;

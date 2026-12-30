@@ -1,0 +1,167 @@
+# The staged battles @battle can start. Copy this file, name the copy in [staged_battles]
+# presets_file, and edit it: it is read again at each start.
+#
+# [[battle]]
+#   name              The word @battle start takes.
+#   about             What @battle list says of it.
+#   minutes           How long it lasts. 0 for until @battle stop.
+#   seed              The same seed draws the same looks, places and order of spells.
+#   gap               Meters between the two front ranks.
+#   spacing           Meters between neighbors in a rank.
+#   refill_seconds    How long after one falls another takes its place.
+#   replace_monsters  Whether fallen monsters are replaced.
+#   replace_fighters  Whether fallen fighters are replaced.
+#   safe              Whether whoever starts it is left out of the fight. @battle safe changes it.
+#
+# [[battle.monsters]]   A kind of monster: class (its weenie class) and count.
+# [[battle.creatures]]  A kind of creature that fights the monsters: class and count.
+# [[battle.players]]    Faux players who fight the monsters: kinds (archetypes, taken in turn),
+#                       level, count and outfits (how many looks and sets of gear each kind has).
+
+[[battle]]
+name = "skirmish"
+about = "20 elementals against 10 soldiers, with no faux players."
+minutes = 10
+seed = 1
+
+[[battle.monsters]]
+class = 7093 # Hellfire
+count = 5
+[[battle.monsters]]
+class = 7094 # Synnast
+count = 5
+[[battle.monsters]]
+class = 14514 # Miasma
+count = 5
+[[battle.monsters]]
+class = 14875 # Hyem
+count = 5
+
+[[battle.creatures]]
+class = 38844 # Master Mage
+count = 4
+[[battle.creatures]]
+class = 38841 # Master Archer
+count = 3
+[[battle.creatures]]
+class = 38847 # Master Soldier
+count = 3
+
+[[battle]]
+name = "elementals"
+about = "60 elementals against 30 faux players of every trade."
+minutes = 15
+seed = 2
+
+[[battle.monsters]]
+class = 7093 # Hellfire
+count = 15
+[[battle.monsters]]
+class = 7094 # Synnast
+count = 15
+[[battle.monsters]]
+class = 14514 # Miasma
+count = 15
+[[battle.monsters]]
+class = 14875 # Hyem
+count = 15
+
+[[battle.players]]
+kinds = ["war-mage"]
+level = 150
+count = 14
+[[battle.players]]
+kinds = ["void-mage"]
+level = 150
+count = 6
+[[battle.players]]
+kinds = ["archer", "sword-and-board", "melee-two-handed", "dual-wield", "melee-heavy"]
+level = 150
+count = 10
+outfits = 1
+
+[[battle]]
+name = "spellstorm"
+about = "40 zeniths, slow to fall, against 40 mages: the most light and particles."
+minutes = 15
+seed = 3
+
+[[battle.monsters]]
+class = 72755 # Acid Zenith
+count = 10
+[[battle.monsters]]
+class = 72756 # Fire Zenith
+count = 10
+[[battle.monsters]]
+class = 72757 # Frost Zenith
+count = 10
+[[battle.monsters]]
+class = 72758 # Electric Zenith
+count = 10
+
+[[battle.players]]
+kinds = ["war-mage"]
+level = 275
+count = 30
+outfits = 3
+[[battle.players]]
+kinds = ["void-mage"]
+level = 275
+count = 10
+
+[[battle]]
+name = "siege"
+about = "300 monsters against 100 faux players and 50 soldiers, to find the limit."
+minutes = 10
+seed = 4
+spacing = 2.5
+
+[[battle.monsters]]
+class = 7093 # Hellfire
+count = 65
+[[battle.monsters]]
+class = 7094 # Synnast
+count = 65
+[[battle.monsters]]
+class = 14514 # Miasma
+count = 65
+[[battle.monsters]]
+class = 14875 # Hyem
+count = 65
+[[battle.monsters]]
+class = 72755 # Acid Zenith
+count = 10
+[[battle.monsters]]
+class = 72756 # Fire Zenith
+count = 10
+[[battle.monsters]]
+class = 72757 # Frost Zenith
+count = 10
+[[battle.monsters]]
+class = 72758 # Electric Zenith
+count = 10
+
+[[battle.creatures]]
+class = 38844 # Master Mage
+count = 20
+[[battle.creatures]]
+class = 38841 # Master Archer
+count = 15
+[[battle.creatures]]
+class = 38847 # Master Soldier
+count = 15
+
+[[battle.players]]
+kinds = ["war-mage"]
+level = 200
+count = 60
+outfits = 3
+[[battle.players]]
+kinds = ["void-mage"]
+level = 200
+count = 15
+[[battle.players]]
+kinds = ["archer", "sword-and-board", "melee-two-handed", "dual-wield", "melee-heavy"]
+level = 200
+count = 25
+outfits = 1

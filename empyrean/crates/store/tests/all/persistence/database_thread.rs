@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use empyrean_common::clock::VirtualClock;
 use empyrean_common::dotnet::DotNetDict;
-use empyrean_entity::enums::PropertyInt;
+use empyrean_entity::enums::{PropertyInstanceId, PropertyInt};
 use empyrean_entity::Biota;
 use empyrean_store::models::shard::Biota as DbBiota;
 use empyrean_store::models::shard::Character;
@@ -519,4 +519,48 @@ fn a_mem_shard_rollback_puts_back_exactly_what_the_batch_changed() {
         ),
         (4, 5)
     );
+}
+
+/// Divergence: V-faux-player-battles
+#[test]
+fn what_is_kept_out_of_the_shard_is_never_written() {
+    let mut h = handle(Box::new(SqliteShard::open_in_memory().unwrap()));
+    let mut w = World::default();
+    let (out, held, kept) = (0x5000_0009, 0x8000_0009, 0x8000_000A);
+    let record = || Character {
+        id: out,
+        account_id: 4,
+        name: "Nobody".into(),
+        ..Default::default()
+    };
+    let mut carried = biota(held, 1);
+    let mut holders = DotNetDict::new();
+    holders.insert(PropertyInstanceId::Container, out);
+    carried.properties_iid = Some(holders);
+    let say = |what: &'static str| -> Option<Callback<World, bool>> {
+        Some(Box::new(move |w: &mut World, ok| {
+            w.log.push(format!("{what} {ok}"));
+        }))
+    };
+
+    h.keep_out(out);
+    h.save_biota(biota(out, 1), say("one"));
+    h.save_character(record(), say("record"));
+    // What it holds goes unwritten too, and the rest of the batch is saved.
+    let batch = vec![carried.clone(), biota(kept, 1)];
+    h.save_biotas_in_parallel(batch, say("many"), false);
+    h.drain(&mut w);
+    assert_eq!(w.log, ["one true", "record true", "many true"]);
+    {
+        let mut db = h.base_database();
+        assert_eq!(db.count_biotas().unwrap(), 1);
+        assert!(db.get_character(out).is_none());
+    }
+
+    // Let in again, both are written.
+    h.let_in(out);
+    h.save_biota(biota(out, 1), None);
+    h.save_biota(carried, None);
+    h.drain(&mut w);
+    assert_eq!(h.base_database().count_biotas().unwrap(), 3);
 }

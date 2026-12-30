@@ -1660,6 +1660,10 @@ pub fn enqueue_motion(
     };
 
     action_chain.add_action(Actor::Object(this), move |w| {
+        // Not ACE: one taken away in the meantime moves no more.
+        if !w.objects.contains(this) {
+            return;
+        }
         if cast_gesture
             && w.objects.get(this).is_some_and(WorldObject::is_player)
             && !shims::player_magic_state_is_casting(w, this)
@@ -1706,6 +1710,10 @@ pub fn enqueue_motion_stance(
     );
 
     action_chain.add_action(Actor::Object(this), move |w| {
+        // Not ACE: one taken away in the meantime moves no more.
+        if !w.objects.contains(this) {
+            return;
+        }
         // if no longer in missile combat, don't bother
         if w.objects.get(this).is_some_and(WorldObject::is_player)
             && !shims::player_combat_mode_is_missile(w, this)
@@ -1759,6 +1767,10 @@ pub fn enqueue_motion_persist_stance(
     );
 
     action_chain.add_action(Actor::Object(this), move |w| {
+        // Not ACE: one taken away in the meantime moves no more.
+        if !w.objects.contains(this) {
+            return;
+        }
         // if no longer in missile combat, don't bother
         if w.objects.get(this).is_some_and(WorldObject::is_player)
             && !shims::player_combat_mode_is_missile(w, this)
@@ -1847,6 +1859,10 @@ pub fn enqueue_motion_persist(
     };
 
     action_chain.add_action(Actor::Object(this), move |w| {
+        // Not ACE: one taken away in the meantime moves no more.
+        if !w.objects.contains(this) {
+            return;
+        }
         if cast_gesture
             && w.objects.get(this).is_some_and(WorldObject::is_player)
             && !shims::player_magic_state_is_casting(w, this)
@@ -1941,6 +1957,10 @@ pub fn enqueue_motion_action(
 
     let commands: Vec<MotionCommand> = motion_commands.to_vec();
     action_chain.add_action(Actor::Object(this), move |w| {
+        // Not ACE: one taken away in the meantime moves no more.
+        if !w.objects.contains(this) {
+            return;
+        }
         if check_casting
             && w.objects.get(this).is_some_and(WorldObject::is_player)
             && !shims::player_magic_state_is_casting(w, this)
@@ -2016,6 +2036,10 @@ pub fn enqueue_motion_force(
     };
 
     action_chain.add_action(Actor::Object(this), move |w| {
+        // Not ACE: one taken away in the meantime moves no more.
+        if !w.objects.contains(this) {
+            return;
+        }
         shims::set_current_motion_state(w, this, Some(motion.clone()));
 
         enqueue_broadcast_motion(w, this, &motion, None, None);

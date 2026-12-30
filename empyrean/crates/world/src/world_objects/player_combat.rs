@@ -1012,6 +1012,10 @@ pub fn take_damage(
     if object(w, this).invincible() || is_dead(w, this) {
         return 0;
     }
+    // Not ACE: a shot already in flight does not hurt a player a staged battle leaves out.
+    if source.is_some_and(|s| crate::staged_battles::apart(w, s, this)) {
+        return 0;
+    }
 
     if let Some(creature_attacker) = source.filter(|&s| is_creature(w, s)) {
         set_current_attacker(w, this, creature_attacker);
@@ -1543,9 +1547,13 @@ pub fn handle_action_change_combat_mode_inner(
 /// A player can damage an attackable creature that is not teleporting and not a combat pet.
 // ACE: Player.CanDamage
 #[must_use]
-pub fn can_damage(w: &World, _this: ObjectGuid, target: ObjectGuid) -> bool {
+pub fn can_damage(w: &World, this: ObjectGuid, target: ObjectGuid) -> bool {
     let t = object(w, target);
-    t.attackable() && !t.wo.world_object.teleporting && !t.is_combat_pet()
+    // Not ACE's: a staged battle's faux players harm only its monsters.
+    !crate::staged_battles::apart(w, this, target)
+        && t.attackable()
+        && !t.wo.world_object.teleporting
+        && !t.is_combat_pet()
 }
 
 // http://acpedia.org/wiki/Announcements_-_2002/04_-_Betrayal

@@ -315,7 +315,9 @@ pub fn get_attack_targets(w: &mut World, this: ObjectGuid) -> Vec<ObjectGuid> {
         }
 
         // Not ACE's: an AI Player just come into the world is no target.
-        if crate::ai_players::untouchable(w, creature.full()) {
+        if crate::ai_players::untouchable(w, creature.full())
+            || crate::staged_battles::apart(w, this, creature)
+        {
             continue;
         }
 
@@ -493,7 +495,12 @@ pub fn check_targets(w: &mut World, this: ObjectGuid) {
 
     let mut action_chain = ActionChain::new();
     action_chain.add_delay_seconds(w, f64::from(0.75f32));
-    action_chain.add_action(Actor::Object(this), move |w| check_targets_inner(w, this));
+    action_chain.add_action(Actor::Object(this), move |w| {
+        // Not ACE: one taken away in the meantime (C#'s would look round from nowhere).
+        if w.objects.get(this).is_some_and(|o| o.phys.is_some()) {
+            check_targets_inner(w, this);
+        }
+    });
     action_chain.enqueue_chain(w);
 }
 
@@ -522,7 +529,9 @@ pub fn check_targets_inner(w: &mut World, this: ObjectGuid) {
         }
 
         // Not ACE's: an AI Player just come into the world is no target.
-        if crate::ai_players::untouchable(w, creature.full()) {
+        if crate::ai_players::untouchable(w, creature.full())
+            || crate::staged_battles::apart(w, this, creature)
+        {
             continue;
         }
 

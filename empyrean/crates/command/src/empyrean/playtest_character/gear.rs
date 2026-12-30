@@ -20,9 +20,10 @@
 use dereth_progression::gear::{self as rule, Requirement, Slot};
 use dereth_progression::order::{Gear, Order};
 use dereth_progression::{Build, Tables};
-use empyrean_common::era::{EraId, LootRules};
+use empyrean_common::era::{EraId, EraRules, LootRules};
 use empyrean_common::random::with_seed;
 use empyrean_content::models::world::TreasureDeath;
+use empyrean_content::WorldDatabase;
 use empyrean_entity::enums::{PropertyDataId, PropertyInt, PropertyString, WeenieType};
 use empyrean_entity::Biota;
 use empyrean_tables::enums::{
@@ -36,7 +37,8 @@ use empyrean_world::factories::world_object_factory::create_new_world_object_by_
 use empyrean_world::world_objects::world_object::WorldObject;
 use empyrean_world::World;
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// The slots a suit covers: head, hands, feet, and the six armor slots of the body.
 pub const ARMOR_SLOTS: u32 = rule::ARMOR_LOCATIONS;
@@ -129,11 +131,83 @@ pub fn wield_text(t: &Tables<'_>, item: &Biota) -> String {
         .join(", ")
 }
 
+/// What a battle's first faux player needs that takes the whole world database's reading.
+struct Reading {
+    thread: Option<std::thread::JoinHandle<Option<BTreeMap<i32, u32>>>>,
+    ammo: BTreeMap<i32, u32>,
+    /// When it was last asked for.
+    asked: Instant,
+}
+
+/// How long unasked for before the names are read again: less than a world takes to go idle.
+const QUIET: Duration = Duration::from_secs(60);
+
+/// Reads what the first faux player needs on a thread of its own: the tiers' levels
+/// ([`tier_for_level`]), the plainest ammunition and what augmentations cost, whose names an idle
+/// world forgets, so they are read again after a quiet spell. Whether that is done.
+pub fn prepare(w: &mut World) -> bool {
+    static READING: Mutex<BTreeMap<EraId, Reading>> = Mutex::new(BTreeMap::new());
+    let era = w.era.id;
+    let mut reading = READING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let known = reading.get(&era);
+    if known.is_none_or(|r| r.thread.is_none() && r.asked.elapsed() > QUIET) {
+        let source = Source::of(w);
+        let ammo = known.map(|r| r.ammo.clone()).unwrap_or_default();
+        let read = ammo.is_empty();
+        let thread = std::thread::Builder::new().name("Battle Gear".into());
+        let thread = thread.spawn(move || {
+            tier_in(&source, 1);
+            let _ = super::extras::costs(&*source.content);
+            read.then(|| empyrean_world::ai_players::plainest_ammo(&*source.content))
+        });
+        let this = Reading {
+            thread: thread.ok(),
+            ammo,
+            asked: Instant::now(),
+        };
+        reading.insert(era, this);
+    }
+    let Some(this) = reading.get_mut(&era) else {
+        return true;
+    };
+    this.asked = Instant::now();
+    if this.thread.as_ref().is_some_and(|t| !t.is_finished()) {
+        return false;
+    }
+    // One that failed leaves each to be read as it is needed.
+    if let Some(Ok(Some(ammo))) = this.thread.take().map(std::thread::JoinHandle::join) {
+        this.ammo = ammo;
+    }
+    empyrean_world::ai_players::know_ammo(w, &this.ammo);
+    true
+}
+
 /// The tier a character of `level` hunts at: the highest tier whose creatures' median level is
 /// at or below it, from the world database's creatures and their death treasures (worked out
 /// once for each era's world).
 #[must_use]
 pub fn tier_for_level(w: &World, level: u32) -> u32 {
+    tier_in(&Source::of(w), level)
+}
+
+/// The part of the world the tiers are read from, which a thread of its own can hold.
+struct Source {
+    era: &'static EraRules,
+    content: Arc<dyn WorldDatabase>,
+}
+
+impl Source {
+    fn of(w: &World) -> Self {
+        Self {
+            era: w.era,
+            content: Arc::clone(&w.content),
+        }
+    }
+}
+
+fn tier_in(w: &Source, level: u32) -> u32 {
     static MEDIANS: Mutex<BTreeMap<EraId, [u32; 8]>> = Mutex::new(BTreeMap::new());
     let mut known = MEDIANS
         .lock()

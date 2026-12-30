@@ -238,6 +238,8 @@ pub fn initialize(submit: Option<Submit>) {
     game_action_talk::set_command_path(handle_talk_command);
     // Not ACE: new AI Players are made as playtest characters are.
     crate::empyrean::ai_players::install();
+    // Not ACE: and a staged battle's faux players, saved nowhere.
+    crate::empyrean::staged_battles::install();
 
     let Some(submit) = submit else { return };
 

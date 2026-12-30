@@ -900,6 +900,8 @@ impl World {
     /// [`update_world`]). The stages are listed in the module docs.
     pub fn tick(&mut self, now: ClockSnapshot, driver: &mut dyn NetDriver) -> UpdateWorldTick {
         self.now = now;
+        // Not ACE (V-faux-player-battles): each tick is timed while a staged battle is on.
+        let timed = crate::staged_battles::timing(self).then(std::time::Instant::now);
         // Not ACE's (V550): the players' movement options, once a tick.
         crate::world_objects::player_tick::refresh_movement_options(self);
 
@@ -972,6 +974,8 @@ impl World {
         );
         // Not ACE: the AI Players' logins, portal space and director.
         run_stage(self, "AiPlayers.Tick", (), crate::ai_players::tick);
+        // Not ACE (V-faux-player-battles): the staged battle's top-ups and faux players.
+        run_stage(self, "StagedBattles.Tick", (), crate::staged_battles::tick);
 
         perf::restart_event(self, MonitorType::UpdateGameWorld);
         let game_world_updated = run_stage(
@@ -1006,6 +1010,9 @@ impl World {
             (),
             crate::managers::property_manager::run_worker_timer,
         );
+        if let Some(started) = timed {
+            crate::staged_battles::timed(self, started.elapsed(), game_world_updated);
+        }
 
         UpdateWorldTick {
             game_world_updated,

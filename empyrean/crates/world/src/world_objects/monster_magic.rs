@@ -245,6 +245,7 @@ pub fn magic_attack(w: &mut World, this: ObjectGuid) {
             || monster_combat::attack_target(w, this).is_none()
             || target_dead
             || crate::ai_players::untouchable(w, target.full())
+            || crate::staged_battles::apart(w, this, target)
         {
             return;
         }

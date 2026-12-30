@@ -1299,3 +1299,64 @@ every character to the new rules.
 
 Empyrean speaks the end-of-retail protocol even at Launch. Dereth uses the 1999 protocol when
 connecting to ac1999's own servers.
+
+## Staged battles
+
+`@battle` (administrators, in game or at the console) fields a crowd of monsters against creatures
+and faux players, to see how the server and the clients watching it hold up. Fallen monsters and
+fighters are replaced, so the load stays steady until the time is up or you stop it.
+
+- `@battle list` names the battles there are, and `@battle preview <name>` says what one would
+  bring and where, making nothing.
+- `@battle start <name> [minutes]` starts one on the open ground ahead of you. With
+  `at 42.1N 33.6E` after it, the battle is centered there; the console always needs a place.
+- `@battle status` says who stands, how many have fallen, what has been cast and how long the
+  world's ticks take.
+- `@battle stop` clears the field in a few seconds.
+- `@battle safe on` keeps the battles' monsters from targeting or hurting you, until
+  `@battle safe off` or a restart. Most battles turn it on for whoever starts them.
+
+The built-in battles are `skirmish` (creatures alone), `elementals` (60 monsters against 30 faux
+players), `spellstorm` (all spells and light) and `siege` (300 monsters against 150 fighters, to
+find the limit). They use end-of-retail creatures; a world without one of a battle's creatures
+refuses to start it and says which.
+
+A battle needs open, walkable ground. Nothing in it is ever written to the database: no fighter is
+a saved character, no one leaves a body or loot, and a server that stops or crashes in the middle
+of one starts again without it. The world's own creatures and AI Players take no part, and players
+earn nothing from its monsters.
+
+To add battles or change the built-in ones, name a file in `empyrean.toml`. It is read again each
+time a battle starts:
+
+```toml
+[staged_battles]
+presets_file = "staged-battles.toml"
+```
+
+```toml
+[[battle]]
+name = "golems"
+about = "Forty golems against twenty mages."
+minutes = 5             # 0 runs until it is stopped
+seed = 7                # the same seed fields the same ranks
+gap = 30.0              # meters between the two sides
+spacing = 3.0           # meters between neighbors
+refill_seconds = 3.0    # how soon the fallen are replaced
+replace_monsters = true
+replace_fighters = true
+safe = true             # keeps whoever starts it out of the fight
+
+[[battle.monsters]]
+class = 7093            # a creature's weenie class
+count = 40
+
+[[battle.players]]
+kinds = ["war-mage", "void-mage"]
+level = 200
+count = 20
+outfits = 2             # how many looks and sets of gear each kind has
+```
+
+`[[battle.creatures]]` takes creatures for the fighters' side, written as the monsters are. A
+battle can field up to 2,000 in all.

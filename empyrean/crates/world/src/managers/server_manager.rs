@@ -224,6 +224,8 @@ fn shutdown_server_steps(w: &mut World, t: &mut ShutdownThread) -> bool {
 
                         // Not ACE: AI Players are saved and gone at once.
                         crate::ai_players::shut_down(w);
+                        // Not ACE: a staged battle's crowd is gone at once, unsaved.
+                        crate::staged_battles::shut_down(w);
 
                         // logout each player
                         for player in player_manager::get_all_online(w) {

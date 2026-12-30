@@ -29,6 +29,7 @@
 //!   brought into an account here, when the operator allows it.
 //! - [`treasure`]: `import-treasure` and `roll-treasure`, new names: a world builder's loot tables
 //!   imported into the running world, and one drawn without anything made in it.
+//! - [`staged_battles`]: `battle`, a new name: the staged battles started, stopped and reported on.
 //! - [`ai_players`]: `aiplayers`, a new name: the AI Players switched on and off.
 //! - [`automation`]: `automation`, a new name: the automation each player's Pyreal client says
 //!   is running.
@@ -57,6 +58,7 @@ pub mod report_bug;
 pub mod reset_property;
 pub mod save_world;
 pub mod source;
+pub mod staged_battles;
 pub mod treasure;
 
 use crate::command_handler_info::CommandHandlerInfo;
@@ -74,6 +76,7 @@ pub fn command_handlers() -> Vec<CommandHandlerInfo> {
     all.extend(save_world::command_handlers());
     all.extend(reset_property::command_handlers());
     all.extend(character_file::command_handlers());
+    all.extend(staged_battles::command_handlers());
     all.extend(treasure::command_handlers());
     all.extend(ai_players::command_handlers());
     all.extend(character_plus::command_handlers());

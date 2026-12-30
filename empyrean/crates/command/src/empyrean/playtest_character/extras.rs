@@ -8,6 +8,7 @@
 
 use dereth_progression::augmentations::{table, Costs, Family};
 use dereth_progression::{Build, Extras};
+use empyrean_content::WorldDatabase;
 use empyrean_entity::enums::{CharacterTitle, HeritageGroup, PropertyInt, PropertyInt64};
 use empyrean_entity::Biota;
 use empyrean_store::models::shard::{
@@ -21,9 +22,9 @@ const LESSER_BENEDICTION: (&str, i64) = ("LesserBenedictionAug", 2_000_000_000);
 
 /// What each augmentation's gem costs in this world, as the server's experience check reads it.
 #[must_use]
-pub fn costs(w: &World) -> Costs {
+pub fn costs(content: &dyn WorldDatabase) -> Costs {
     Costs::of(|gem, _| {
-        w.content
+        content
             .get_cached_weenie_by_class_name(gem)
             .and_then(|g| {
                 g.properties_int64

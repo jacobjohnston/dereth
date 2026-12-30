@@ -11,11 +11,12 @@ use empyrean_command::command_manager;
 use empyrean_entity::enums::AccessLevel;
 
 /// Staff commands the plugin leaves out: they carry a password its boxes would show, or
-/// (`aiplayers`, `automation`) they belong to a local feature the plugin doesn't carry.
+/// (`aiplayers`, `automation`, `battle`) they belong to a local feature the plugin doesn't carry.
 const NOT_IN_THE_WINDOW: &[&str] = &[
     "accountcreate",
     "aiplayers",
     "automation",
+    "battle",
     "set-accountpassword",
 ];
 

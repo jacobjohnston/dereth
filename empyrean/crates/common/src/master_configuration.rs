@@ -75,6 +75,10 @@ pub struct MasterConfiguration {
     #[serde(rename = "AiChat")]
     pub ai_chat: AiChatConfiguration,
 
+    /// Not ACE: the battles `@battle` starts (`[staged_battles]`).
+    #[serde(rename = "StagedBattles")]
+    pub staged_battles: StagedBattlesConfiguration,
+
     /// Not ACE: the server's log files (`[verbose_log]`).
     #[serde(rename = "VerboseLog")]
     pub verbose_log: VerboseLogConfiguration,
@@ -260,6 +264,15 @@ impl Default for AiPlayersConfiguration {
             advocate_max_buff_level: 7,
         }
     }
+}
+
+/// `empyrean.toml` -> `[staged_battles]`: where `@battle` reads its battles.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StagedBattlesConfiguration {
+    /// A file of battles, read again at each start, over the built-in ones. Empty for none.
+    #[serde(rename = "PresetsFile")]
+    pub presets_file: String,
 }
 
 /// `empyrean.toml` -> `[portal_storms]`: moving players out of a crowded landblock. Off by default,

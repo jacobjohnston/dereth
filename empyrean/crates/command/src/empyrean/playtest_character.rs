@@ -569,7 +569,7 @@ pub fn checked_build(w: &World, order: &Order, heritage: u32) -> Result<Build, S
     if order.level > max_level {
         return Err(format!("the level must be from 1 to {max_level}"));
     }
-    let costs = extras::costs(w);
+    let costs = extras::costs(&*w.content);
     let (built, found) = with_tables(w, |t| {
         dereth_progression::extras::build(
             &t,
@@ -784,6 +784,50 @@ pub fn apply_order(
     }
     commit(w, id, &new, record.as_ref(), recovery)?;
     Ok(made)
+}
+
+/// The character `order` makes, looking as `look` and saved nowhere: its body, what it wears and
+/// carries, and its record, as an apply would save them. Its ids are its own only until it is
+/// copied ([`empyrean_store::character_file::renumber`]).
+///
+/// # Errors
+/// Why it cannot be made.
+pub fn unsaved(
+    w: &mut World,
+    name: &str,
+    order: &Order,
+    body: (u32, u32),
+    look: Option<empyrean_entity::Appearance>,
+) -> Result<(Biota, Vec<Biota>, Character), String> {
+    let built = checked_build(w, order, body.0)?;
+    let guid = empyrean_world::managers::guid_manager::new_player_guid(w);
+    let account = empyrean_store::models::auth::Account::default();
+    let innate = order.plan.innate;
+    let mut made = create::body_looking(w, &account, guid, name, body, innate, look)?;
+    let mut player = made.player.biota.clone();
+    let mut record = made.character().clone();
+    let mut items = create::possessions(w, &mut made);
+    items.retain(|b| {
+        let at = b
+            .get_property(PropertyInt::CurrentWieldedLocation)
+            .map_or(0, i32::cast_unsigned);
+        at != 0 && at & !UNDERCLOTHES == 0
+    });
+    with_tables(w, |t| write_build(&mut player, &t, &built))?;
+    let (level, extras) = (order.level, &order.extras);
+    extras::write(w, &mut player, Some(&mut record), level, &built, extras)?;
+    let given = given(w, order, &built)?;
+    let wielded = given.worn.into_iter().map(|x| (x.item, x.at));
+    for (item, at) in wielded.chain(given.ammunition.map(|a| (a, AMMUNITION))) {
+        let mut item = item.biota;
+        place(&mut item, guid.full(), at, 0)?;
+        items.push(item);
+    }
+    for (mut item, container, index) in pack::pack(guid.full(), 0, given.carried) {
+        place(&mut item, container, 0, index)?;
+        items.push(item);
+    }
+    Ok((player, items, record))
 }
 
 /// What a character built as `built` is given by `order`: the tier its gear is rolled at, what it

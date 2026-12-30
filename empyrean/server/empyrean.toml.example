@@ -612,6 +612,17 @@ advocate_max_grant_level = 0
 advocate_max_buff_level = 7
 
 # ----------------------------------------------------------------------------------------------
+[staged_battles]
+# Staged battles: crowds of monsters and faux players that @battle fields for a load test
+# and clears away again. Nothing in one is ever saved.
+
+# default: "" (Empyrean only)
+# A file of battles, relative to the folder the server runs in and read again each time
+# one is started. Its battles go over the built-in ones of the same name; @battle list
+# names them all. The built-in file is crates/common/src/staged-battles.toml.
+presets_file = ""
+
+# ----------------------------------------------------------------------------------------------
 [ai_chat]
 # AI Players who talk: a real player's tell to an AI Player, a say meant for one nearby, or
 # a fellowship line is answered through Claude, in character, and the AI Player follows,

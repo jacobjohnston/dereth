@@ -150,6 +150,7 @@ pub fn monster_tick(w: &mut World, this: ObjectGuid, current_unix_time: f64) {
             || (!combat_pet
                 && !crate::world_objects::world_object::is_visible_target(w, this, creature_target))
             || crate::ai_players::untouchable(w, creature_target.full())
+            || crate::staged_battles::apart(w, this, creature_target)
         {
             dispatch::find_next_target::find_next_target(w, this);
             return;

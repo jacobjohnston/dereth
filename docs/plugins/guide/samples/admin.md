@@ -7,7 +7,7 @@
 |---|---|
 | id | `network.dereth.admin`, version 0.1.0, API 0.7 |
 | files | `plugin.toml`, `main.lua`, `lines.lua`, `commands.txt` |
-| permissions | `chat.send`, `act.interactive` |
+| permissions | `chat.send`, `chat.filter`, `act.interactive` |
 | capabilities | `ui.window` required |
 
 ## What it does
@@ -42,6 +42,7 @@ group, its flags, what goes after it and what it does. Its flags:
 - `confirm`: hard to undo, so it takes a second press.
 - `selection`: alone, it acts on the selection.
 - `selection-if-any`: it acts on the selection when there is one.
+- `ask`: not every server has it, so the Commands tab lists it only once the server says it does.
 
 `lines.lua` reads the table and holds the helpers a line is built from. One of them quotes a value
 of several words so it reaches the server as one.
@@ -61,6 +62,9 @@ A button's action builds its line from the boxes, or says what is missing.
   `help`, `world_broadcast`, `error`) that arrive within three seconds of the command or its last
   reply. The list of players and the location box are filled only from those kinds, so another
   player's speech or emote that reads like a reply fills neither.
+- **What the server has.** Once the flag comes it sends `@acecommands door`, and hides the answer
+  from the chat. `@open` and `@close` are listed only if the answer has them, so on a
+  server without them, or one that doesn't answer, they never show.
 
 The hotkey is an ordinary `hotkey` node. A player gives it another key with
 `/plugin key network.dereth.admin key Alt+A`, or none with `none`

@@ -46,7 +46,8 @@ fn admin_plugin() -> PluginRun {
 fn opened() -> PluginRun {
     let mut run = admin_plugin();
     run.set_player_bool(IS_ADMIN, true);
-    run.advance(1.2);
+    // Past the line sent as the flag came, for the chat allowance.
+    run.advance(4.5);
     run.press_hotkey(ID, "key");
     run.advance(0.2);
     run
@@ -111,7 +112,11 @@ fn only_an_administrator_has_the_admin_window() {
     run.press_hotkey(ID, "key");
     run.advance(0.2);
     assert_eq!(window_open(&mut run), Some(true), "opened by its key");
-    assert_eq!(talk(&run), ["@listplayers"], "who is on, as it opens");
+    assert_eq!(
+        talk(&run),
+        ["@acecommands door", "@listplayers"],
+        "which door commands the server has, then who is on as it opens"
+    );
 
     run.set_player_bool(IS_ADMIN, false);
     run.advance(1.2);
@@ -254,4 +259,59 @@ fn the_admin_window_takes_players_and_places_only_from_the_servers_replies() {
     note_asserted(
         "plugins.samples.the-admin-window-takes-players-and-places-only-from-the-servers-replies",
     );
+}
+
+/// The start of the server's answer to `@acecommands`.
+const COMMANDS_HEADER: &str = "Note: You may substitute a forward slash (/) for the at symbol (@).\nFor more information, type @emphelp < command >.\n";
+
+/// `@open` and `@close` are listed only once the server says it has them, and its answer stays out
+/// of the chat.
+#[test]
+fn door_commands_are_listed_only_for_a_server_that_has_them() {
+    let mut run = opened();
+    let dump = run.ui_dump();
+    assert!(dump.contains("@crack"), "{dump}");
+    assert!(
+        !dump.contains("@open") && !dump.contains("@close"),
+        "{dump}"
+    );
+
+    system(
+        &mut run,
+        text_type::DEFAULT,
+        &format!(
+            "{COMMANDS_HEADER}@close - Closes the selected door.\n@open - Opens the selected door."
+        ),
+    );
+    run.advance(0.2);
+    let dump = run.ui_dump();
+    assert!(dump.contains("@open") && dump.contains("@close"), "{dump}");
+    assert!(!dump.contains("substitute"), "not taken as a reply: {dump}");
+
+    // A server without them, or with an `@open` of another kind.
+    let mut run = opened();
+    system(
+        &mut run,
+        text_type::DEFAULT,
+        &format!(
+            "{COMMANDS_HEADER}@open - Opens the world to players.\n@doorinfo - Tells about a door."
+        ),
+    );
+    run.advance(0.2);
+    let dump = run.ui_dump();
+    assert!(
+        !dump.contains("@open") && !dump.contains("@close"),
+        "{dump}"
+    );
+
+    // Asked once: closing and opening the window sends nothing more about doors.
+    run.press_hotkey(ID, "key");
+    run.advance(4.0);
+    run.press_hotkey(ID, "key");
+    run.advance(0.2);
+    let asked = talk(&run)
+        .iter()
+        .filter(|l| l.contains("acecommands"))
+        .count();
+    assert_eq!(asked, 1, "{:?}", talk(&run));
 }

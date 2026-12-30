@@ -10,6 +10,7 @@ license = "MIT"
 
 [permissions]
 "chat.send" = "Sends the admin command each button stands for, as you would type it."
+"chat.filter" = "Hides the server's answer when the window asks which door commands it has."
 "act.interactive" = "Appraises the selection before a command that acts on it, so the server acts on what you selected."
 
 [capabilities]

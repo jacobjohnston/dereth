@@ -16,6 +16,8 @@ teledungeon	Travel	-	<name or landblock>	Teleport to a dungeon
 delete	Items	confirm,selection	-	Delete the selected object
 regen	Items	selection	-	Regenerate the selected generator
 crack	Items	selection	[. to open it too]	Crack the examined locked object
+open	Items	selection,ask	(door id)	Open the selected door, even if locked or stuck
+close	Items	selection,ask	(door id)	Close the selected door, even if stuck
 create	Items	-	<wcid or class> (amount) (palette) (shade)	Spawn in the world
 createliveops	Items	-	<wcid or class> (amount) (lifespan) (palette) (shade)	Spawn with a lifespan
 createnamed	Items	-	<wcid or class> <count> <name>	Spawn with a name

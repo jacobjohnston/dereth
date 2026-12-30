@@ -6086,6 +6086,16 @@ pub static DIVERGENCES: &[Divergence] = &[
         tests: "`empyrean-world::all::magic::launch_spell_fixes::a_world_can_cast_its_streaks_without_a_windup`",
     },
     Divergence {
+        id: "V-strike-pieces-skip-sight-test",
+        kind: "fix",
+        headline: "The pieces of a falling strike, made in the sky over their target, are not \
+                   tested for the caster's line of sight, so every boulder of Stone Fists and \
+                   Demon Fists falls; ACE swept each piece's own sphere to the caster's eye, and \
+                   a large piece not straight overhead struck the ground first and burst as it \
+                   was made.",
+        tests: "`empyrean-world::all::magic::strike_spells::real_content::stone_fists_and_demon_fists_make_every_piece_and_bring_it_down`",
+    },
+    Divergence {
         id: "V-sudden-season",
         kind: "arch",
         headline: "A local option, off by default (`[sudden_season] winter`): a world with a data \
@@ -6121,6 +6131,17 @@ pub static DIVERGENCES: &[Divergence] = &[
                    failed...\" and has to accept again, as on retail. ACE takes the accept.",
         tests: "`empyrean-world::all::inventory::trade::an_accept_of_another_trade_than_the_one_on_the_table_is_refused`, \
                 `empyrean-testkit::all::inventory::trade::an_accept_that_crosses_a_change_is_refused`",
+    },
+    Divergence {
+        id: "V-untargeted-strikes-fall",
+        kind: "fix",
+        headline: "A falling strike cast with no target in the world, such as MeteorStrike, \
+                   comes down on the caster's attack target, or on a player's selected creature \
+                   within radar range, and otherwise on the ground ten metres ahead of the \
+                   caster; ACE flew its pieces level from the sky along the caster's facing.",
+        tests: "`empyrean-world::all::magic::strike_spells::real_content::an_untargeted_meteorstrike_falls_on_the_ground_ahead_of_the_caster`, \
+                `empyrean-world::all::magic::strike_spells::real_content::an_untargeted_firestorm_falls_on_the_casters_selection`, \
+                `empyrean-world::all::magic::strike_spells::real_content::a_monsters_untargeted_firestorm_falls_on_its_attack_target`",
     },
     Divergence {
         id: "V-weapon-attack-skills",

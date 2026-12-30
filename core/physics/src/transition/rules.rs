@@ -80,6 +80,11 @@ pub struct TransitionRules {
     /// it stands on, the lift out of ground it sank into, the drop back onto the land, and a
     /// plane carried from a cell's frame into the world.
     pub plane_arithmetic: PlaneArithmetic,
+    /// A mover that is no player keeps to the move it makes. A landing pushes it only back along
+    /// that move, and a sub-step turned down ground too steep to stand on stays within one
+    /// radius. When `false` a move that lands twice may be thrown any distance, and a turned
+    /// sub-step may be several radii long, and either may pass a floor untested.
+    pub hold_to_move: bool,
 }
 
 /// A world's own slide: how the mover's sphere slides along a surface it meets, and how a physics
@@ -165,6 +170,7 @@ impl Default for TransitionRules {
             env_collision_normal_up: false,
             slide: None,
             plane_arithmetic: PlaneArithmetic::Double,
+            hold_to_move: false,
         }
     }
 }
@@ -233,6 +239,7 @@ mod tests {
         assert_eq!(r.parallel_band.to_bits(), EPSILON.to_bits());
         assert!(r.slide.is_none());
         assert_eq!(r.plane_arithmetic, PlaneArithmetic::Double);
+        assert!(!r.hold_to_move);
     }
 
     #[test]

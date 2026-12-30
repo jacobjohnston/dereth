@@ -32,6 +32,8 @@ pre-release leaves it for the final release, and its notes show it as it is);
 - `@open` and `@close` open or close the selected door, or one named by its id, even when it is locked, busy or stuck.
 - Worlds can serve the Sudden Season winter of December 1999, with snowy land, snow and blizzards in place of rain, and flurries on cloudy days (`[sudden_season] winter`). A retail client shows it from its next start.
 
+- Fixed creatures ending up under dungeon floors after landing or being pushed against steep rock.
+
 ## 0.7.0 (2026-12-30)
 
 - Host any month of the game, from Launch to the end of retail.

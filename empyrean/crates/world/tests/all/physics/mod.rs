@@ -1,4 +1,5 @@
 pub(crate) mod cells_beyond_block;
+pub(crate) mod creatures_stay_on_the_floor;
 pub(crate) mod dat_statics;
 pub(crate) mod hub_doors;
 pub(crate) mod motion;

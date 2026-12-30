@@ -43,6 +43,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use dereth_physics::source::LandSource;
+use dereth_physics::transition::TransitionRules;
 use dereth_physics::{PhysHandle, PhysicsNotice, PhysicsWorld, SetupGeometry};
 use dereth_primitives::{
     CellId, Frame, LandblockId, LocalTime, ObjectId, Position as PPosition, Quat, Vec3,
@@ -189,7 +190,7 @@ impl PhysExtState {
             DatLandSource::with_height_table(Arc::clone(dats), linear_height_table())
         });
         let land = Arc::new(land);
-        let physics = PhysicsWorld::new(Arc::clone(&land) as Arc<dyn LandSource>);
+        let physics = physics_world(Arc::clone(&land) as Arc<dyn LandSource>);
         let state = PhysExtState {
             objs: HashMap::new(),
             landblocks: BTreeMap::new(),
@@ -335,9 +336,20 @@ pub fn register_setup(w: &mut World, setup_id: u32, geometry: SetupGeometry) {
         .insert(setup_id, Arc::new(geometry));
 }
 
+/// The server's physics world over `land`.
+// DIVERGE: V-creatures-stay-on-the-floor, a creature keeps to the move it makes.
+fn physics_world(land: Arc<dyn LandSource>) -> PhysicsWorld {
+    let mut world = PhysicsWorld::new(land);
+    world.set_transition_rules(TransitionRules {
+        hold_to_move: true,
+        ..TransitionRules::default()
+    });
+    world
+}
+
 /// Replaces the physics world with one over `land` (a flat source in tests). Every body is lost.
 pub fn use_land_source(w: &mut World, land: Arc<dyn LandSource>) {
-    w.physics = PhysicsWorld::new(land);
+    w.physics = physics_world(land);
     w.phys_ext.objs.clear();
     w.phys_ext.landblocks.clear();
     w.phys_ext.cell_objects.clear();

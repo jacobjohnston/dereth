@@ -20,6 +20,7 @@ use empyrean_world::entity::i_player::{self, IPlayer};
 use super::discord_rooms::general;
 use super::persons::{ask_code, log_off};
 use super::{seed, Net, Seed, TURBINE_CHAT};
+use crate::support::log_capture::info_lines;
 
 const ANN: u32 = 0x5000_0001;
 const CY: u32 = 0x5000_0002;
@@ -449,44 +450,6 @@ fn a_line_said_from_discord_is_written_to_the_rooms_chat_log_as_the_characters_m
             .any(|l| l.starts_with("[CHAT]") && l.ends_with("Ann (Discord) says, \"evening all\"")),
         "{logged:?}"
     );
-}
-
-thread_local! {
-    /// The info lines logged on this thread, while [`info_lines`] runs.
-    static LOGGED: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
-}
-
-struct Capture;
-
-impl log::Log for Capture {
-    fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
-        metadata.level() <= log::Level::Info
-    }
-
-    fn log(&self, record: &log::Record<'_>) {
-        if self.enabled(record.metadata()) {
-            LOGGED.with_borrow_mut(|l| {
-                if let Some(l) = l {
-                    l.push(record.args().to_string());
-                }
-            });
-        }
-    }
-
-    fn flush(&self) {}
-}
-
-/// Runs `f` and returns its result with the info lines it logged on this thread.
-fn info_lines<T>(f: impl FnOnce() -> T) -> (T, Vec<String>) {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        log::set_logger(&Capture).expect("no other logger in this test binary");
-        log::set_max_level(log::LevelFilter::Info);
-    });
-    LOGGED.with_borrow_mut(|l| *l = Some(Vec::new()));
-    let out = f();
-    let lines = LOGGED.with_borrow_mut(Option::take).unwrap_or_default();
-    (out, lines)
 }
 
 /// Divergence: V449

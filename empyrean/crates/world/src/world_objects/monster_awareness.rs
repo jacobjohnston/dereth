@@ -312,6 +312,11 @@ pub fn get_attack_targets(w: &mut World, this: ObjectGuid) -> Vec<ObjectGuid> {
             continue;
         }
 
+        // Not ACE's: an AI Player just come into the world is no target.
+        if crate::ai_players::untouchable(w, creature.full()) {
+            continue;
+        }
+
         // ensure within 'detection radius' ?
         let chase_dist_sq = if Some(creature) == attack_target {
             monster_navigation::MAX_CHASE_RANGE_SQ
@@ -511,6 +516,11 @@ pub fn check_targets_inner(w: &mut World, this: ObjectGuid) {
                     empyrean_entity::enums::PhysicsState::Hidden,
                 ))
         {
+            continue;
+        }
+
+        // Not ACE's: an AI Player just come into the world is no target.
+        if crate::ai_players::untouchable(w, creature.full()) {
             continue;
         }
 

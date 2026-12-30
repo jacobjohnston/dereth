@@ -72,6 +72,20 @@ pub fn handle(w: &mut World, message: &mut Payload<'_>, session: SessionId) -> H
 
     if target_is_player {
         let target_player = creature;
+        // Not ACE: an AI Player answers through Claude when it can; else the server says it can't.
+        if crate::ai_players::is_ai_player(w, target_player.full()) {
+            let channel = crate::ai_players::chat::Channel::Tell;
+            if !crate::ai_players::chat::heard(w, target_player, player, channel, &text) {
+                let name = crate::dispatch::name::name(w, target_player).unwrap_or_default();
+                crate::network::chat_packet::send_server_message(
+                    w,
+                    Some(session),
+                    &format!("{name} is an AI Player and can't reply."),
+                    empyrean_entity::enums::ChatMessageType::Broadcast,
+                );
+            }
+            return Ok(());
+        }
         // Not ACE's (retail, V284; the retail captures): a squelched sender has already had
         // the normal echo and gets no "<name> has you squelched." notice; the tell is not
         // delivered. Retail squelch was private, so nothing tells the sender they are squelched.

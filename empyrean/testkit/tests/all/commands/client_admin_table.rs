@@ -10,8 +10,9 @@ use empyrean_command::command_handler_flag::CommandHandlerFlag;
 use empyrean_command::command_manager;
 use empyrean_entity::enums::AccessLevel;
 
-/// Staff commands the plugin leaves out: they carry a password its boxes would show.
-const NOT_IN_THE_WINDOW: &[&str] = &["accountcreate", "set-accountpassword"];
+/// Staff commands the plugin leaves out: they carry a password its boxes would show, or
+/// (`aiplayers`) they belong to a local feature the plugin doesn't carry.
+const NOT_IN_THE_WINDOW: &[&str] = &["accountcreate", "aiplayers", "set-accountpassword"];
 
 /// The verbs of the plugin's table: the first column of each row.
 fn client_table() -> BTreeSet<String> {

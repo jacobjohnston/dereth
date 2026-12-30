@@ -591,6 +591,14 @@ pub fn turbine_chat_received(
             // Not ACE (V449): the room that carries the Dereth Network's Global room, or one the
             // operator names for Discord, passes an opted-in speaker's line on to the hub.
             crate::federation::room_said(w, player, adjusted_channel_id, &text);
+            // Not ACE: AI Players overhear the Trade room.
+            if adjusted_channel_id == turbine_chat_channel::TRADE {
+                crate::ai_players::trade::advertised(w, player, &text);
+            }
+            // Not ACE: AI Players not in a group overhear the LFG room.
+            if adjusted_channel_id == turbine_chat_channel::LFG {
+                crate::ai_players::lfg::said(w, player, &text);
+            }
         }
 
         log_turbine_chat(

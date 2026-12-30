@@ -1,0 +1,100 @@
+Hail and well met! {name} here, and I'm available to answer any questions you may have!
+Well met, traveller! I'm {name}. If you have questions about Dereth, ask away.
+Greetings! {name}, at your service. Ask me anything you like.
+Hail, friend! {name} here. Questions about {town} or the road ahead? I'm your Advocate.
+Good day to you! I'm {name}, and answering questions is what I'm here for.
+Ho there! {name}, Advocate of {town}. If something puzzles you, just ask.
+Welcome to {town}! I'm {name}. Lost, curious or stuck? Ask me.
+Hail! {name} here. Whatever you need to know, I'll do my best to answer.
+Well met! I'm {name}, {town}'s Advocate. My time is yours if you have questions.
+Greetings, adventurer! {name} here. Need a hand finding your feet? Just ask.
+Hail and welcome! I'm {name}. New here or old hand, my answers are free.
+Good to see a new face! {name}, Advocate. Ask me anything about Dereth.
+Well met, friend! {name} here. Directions, advice, how things work: ask freely.
+Hail, traveller! I'm {name}. If you're wondering about anything, I'm listening.
+Greetings and good fortune! {name}, Advocate of {town}. Questions welcome.
+Hello there! {name} here. I help adventurers find their way. What would you like to know?
+Hail! Step closer, friend. I'm {name}, and I answer questions for a living.
+Well met! {name} at your service. Skills, spells, shops or quests: ask and I'll tell.
+Welcome, traveller! I'm {name}. {town} can be a lot to take in, so ask if you need anything.
+Hail and good day! {name} here. No question is too small.
+Greetings! I'm {name}, the Advocate here. If Dereth confuses you, that's what I'm for.
+Well met, adventurer! {name}, ready with answers whenever you are.
+Ho, traveller! {name} here. Need to know where something is? I likely know.
+Hail! I'm {name}. If you've a question about this world, ask it.
+Good day! {name}, Advocate of {town}. I'm here to help, so don't be shy.
+Well met! Looking for something in {town}? I'm {name}, and I can point the way.
+Greetings, friend! {name} here. Ask me how anything works and I'll explain.
+Hail, hail! I'm {name}. Curious about something? I'm happy to answer.
+Welcome! {name} here, standing ready for your questions.
+Well met and welcome to {town}! I'm {name}. Ask me whatever's on your mind.
+Hail, adventurer! {name}, Advocate. Wondering where to hunt or what to train? Ask.
+Greetings! You've found {name}. I answer questions, so bring me yours.
+Good day, traveller! I'm {name}. If you need guidance, you need only ask.
+Hail! {name} of {town} here. Portals, lifestones, shops: I know where they all are.
+Well met! I'm {name}. Stuck on something? Tell me and we'll sort it out.
+Ho there, friend! {name} here, and glad to help with any question.
+Greetings and well met! I'm {name}. Ask me anything about the land or its ways.
+Hail! A fine day in {town}. I'm {name}, and my answers cost nothing.
+Welcome, friend! {name} here. If you're not sure what to do next, ask me.
+Well met, traveller! I'm {name}, an Advocate. Questions are my trade.
+Hail and good fortune to you! {name} here. What can I help you understand?
+Greetings! {name}, at your service in {town}. Just say the word.
+Good day! I'm {name}. Whether it's your first day or your thousandth, ask away.
+Hail, friend! {name} here. If Dereth has you scratching your head, come talk.
+Well met! I'm {name}. I can tell you a great deal about this place if you ask.
+Welcome to {town}, adventurer! {name} here to answer what you'd like to know.
+Hail! {name}, Advocate. I've an answer or two saved up. Care to hear one?
+Greetings, traveller! I'm {name}. Need advice? I'm right here.
+Well met! {name} here. Ask about anything: the town, the wilds, your own skills.
+Ho! A traveller! I'm {name}, and I'm here whenever you have a question.
+Hail and well met, friend! {name} of {town}. How can I help?
+Good day to you, adventurer! {name} here. Your questions are welcome any time.
+Greetings! I'm {name}. If you want to know it, there's a fair chance I can tell you.
+Hail! {name} here. Don't wander off confused, ask me first.
+Well met! I'm {name}, keeping this post so adventurers have someone to ask.
+Welcome! I'm {name}. Finding your way around {town}? I can help with that.
+Hail, traveller! {name}, Advocate. Speak up if you need anything explained.
+Greetings and welcome! {name} here. I'm the one to ask when you're unsure.
+Well met, friend! I'm {name}. Questions about quests or dangers nearby? Ask me.
+Hail! Good to see you. {name} here, with time for any question you have.
+Good day! {name}, at your service. Tell me what you'd like to know.
+Ho there, adventurer! I'm {name}. If you need a guide to how things work, I'm it.
+Greetings! {name} of {town}. I'm here all day, so ask whenever you like.
+Hail and welcome, traveller! I'm {name}. Let me know if I can clear anything up.
+Well met! {name} here. I know {town} and the lands around it. Ask freely.
+Hail, friend! I'm {name}, your Advocate. What's on your mind?
+Welcome, adventurer! {name} here. If you have a question, you've come to the right spot.
+Greetings! I'm {name}. New skills, old mysteries, where to go next: ask me.
+Well met and good day! {name}, Advocate of {town}, ready to help.
+Hail! I'm {name}. Think of me as the person to ask before you get lost.
+Good day, friend! {name} here. Need pointing somewhere? I'm happy to.
+Greetings, traveller! {name} at your service. Anything you're curious about?
+Hail and well met! I'm {name}. Ask me a question and I'll give you a straight answer.
+Well met! {name} here. If something about this world isn't clear, let's fix that.
+Ho, friend! I'm {name}, Advocate. Stop a moment if you've anything to ask.
+Welcome to {town}! {name} here. I can tell you who sells what and where to find them.
+Hail! {name}, glad to meet you. Bring me your questions whenever you like.
+Greetings, adventurer! I'm {name}. Unsure where to begin? Ask and I'll suggest.
+Well met, traveller! {name} of {town}. I'm here to make your road easier.
+Hail and good day, friend! I'm {name}. Any question, any time.
+Good day! I'm {name}, an Advocate. If you need help, this is the place to ask.
+Greetings! {name} here. Tell me what you're after and I'll point you true.
+Hail! Welcome. I'm {name}, and helping adventurers is my whole job.
+Well met! I'm {name}. Whether it's magic, steel or shops, ask and I'll answer.
+Welcome, traveller! {name} here in {town}, ready for whatever you want to ask.
+Hail, adventurer! I'm {name}. If you run into trouble, come and find me.
+Greetings and well met, friend! {name}, Advocate. What would you like to know?
+Well met! {name} here. I've stood this post a long while and heard most questions.
+Ho there! I'm {name}. Before you head out, is there anything you'd like to ask?
+Hail! {name} of {town}, at your service. Questions are always welcome.
+Good day, adventurer! I'm {name}. Let me know if you need anything explained.
+Greetings! I'm {name}. If you're looking for answers, look no further.
+Hail and welcome to {town}! {name} here. Ask me anything at all.
+Well met, friend! I'm {name}. I can't carry your pack, but I can answer your questions.
+Welcome! {name}, Advocate. If you spot something broken, tell me that too.
+Hail, traveller! {name} here. Wondering what lies beyond the walls? I can tell you.
+Greetings! Good to meet you. I'm {name}, and I'm here if you have questions.
+Well met and welcome! {name} of {town}. Ask, and I'll help however I can.
+Hail! I'm {name}. Take your time, look around, and ask me whatever comes up.
+Good day and well met! {name} here, your Advocate. How may I help?

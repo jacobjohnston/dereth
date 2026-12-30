@@ -137,6 +137,8 @@ pub struct World {
     /// Not ACE (V-world-lists): the lists the world publishes, sent to a client that asks; `None`
     /// for a world that publishes none. The server sets it at start.
     pub world_lists: Option<crate::managers::world_lists::Lists>,
+    /// Not ACE: the AI Players (see `crate::ai_players`).
+    pub ai_players: crate::ai_players::AiPlayersState,
 }
 
 /// `DatabaseManager.Authentication` and `DatabaseManager.AutoPromoteNextAccountToAdmin`.
@@ -243,6 +245,7 @@ impl World {
             served_layer: None,
             second_heritage_skills: std::sync::OnceLock::new(),
             world_lists: None,
+            ai_players: crate::ai_players::AiPlayersState::default(),
         }
     }
 }

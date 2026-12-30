@@ -47,6 +47,11 @@ pub struct MasterConfiguration {
     #[serde(rename = "PortalStorms")]
     pub portal_storms: PortalStormConfiguration,
 
+    /// Not ACE: the Sudden Season winter (`[sudden_season]`).
+    /// DIVERGE (V-sudden-season): an extra section; ACE serves the files' own Regions.
+    #[serde(rename = "SuddenSeason")]
+    pub sudden_season: SuddenSeasonConfiguration,
+
     /// Not ACE: the world's data overlay over the base data files (`[dat_overlay]`).
     /// DIVERGE: an extra section; ACE serves whole data files.
     #[serde(rename = "DatOverlay")]
@@ -271,6 +276,16 @@ pub struct PortalStormConfiguration {
     /// How long a storm is imminent before it starts moving players.
     #[serde(rename = "ImminentSeconds")]
     pub imminent_seconds: u32,
+}
+
+/// `empyrean.toml` -> `[sudden_season]`: the December 1999 snow, served as winter Regions over the
+/// world's data overlay. Off by default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SuddenSeasonConfiguration {
+    /// Serve the winter's Regions and snowfall; off, a world that served them serves its own again.
+    #[serde(rename = "Winter")]
+    pub winter: bool,
 }
 
 impl Default for PortalStormConfiguration {

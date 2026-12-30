@@ -1,7 +1,8 @@
 //! Vectors: retail dat tables, compared with the shared client decoders
 //! Every table in the retail dats decodes; starting areas resolve; creature setup loads; spell
 //! formulas agree with the shared decoder; taboo shape; start landblock cells; server land source
-//! and setup geometry match the shared ones.
+//! and setup geometry match the shared ones; models kept without drawing data build the same
+//! physics.
 //! Fixture: retail dat files and the shared client decoders.
 
 use std::path::PathBuf;
@@ -431,6 +432,110 @@ fn the_server_setup_geometry_matches_the_shared_adapter_over_every_setup() {
         );
     }
     eprintln!("compared {} setups", ids.len());
+}
+
+/// The cache keeps a model without its drawing data, and the physics built from what it keeps is
+/// the physics built from the whole model, over every graphics object and environment.
+#[test]
+fn a_model_kept_without_its_drawing_data_builds_the_same_physics() {
+    use dereth_assets::world::CellPortal;
+    use dereth_assets::{Decode, Environment};
+    use empyrean_dat::file_types::render_data::{strip_environment, strip_gfx_obj};
+    use empyrean_dat::physics::convert::{
+        drawing_sphere, env_cell_geometry, first_degrade_mode, gfx_bound_box, gfxobj_physics_bsp,
+    };
+    let dats = dats();
+    let portal = dats.portal_dat();
+    let era = portal.container_era();
+    let whole = |id: u32| portal.get_reader_for_file(id).expect("the file is there");
+
+    let gfx_ids = ids_of(portal, DbType::GfxObj);
+    for &id in &gfx_ids {
+        let whole = GfxObj::decode_payload_in(era, DataId(id), &whole(id)).expect("decodes");
+        let kept = portal
+            .read_from_dat::<GfxObj>(id)
+            .expect("the cache has it");
+        let mut stripped = whole.clone();
+        strip_gfx_obj(&mut stripped);
+        assert_eq!(
+            *kept, stripped,
+            "gfxobj 0x{id:08X}: the cache holds the stripped form"
+        );
+        assert!(kept.polygons.is_empty() && kept.surfaces.is_empty());
+        assert!(kept.drawing_bsp.as_ref().map_or(0, |t| t.nodes.capacity()) <= 1);
+        assert_eq!(
+            format!(
+                "{:?}",
+                (
+                    gfxobj_physics_bsp(&whole),
+                    gfx_bound_box(&whole),
+                    drawing_sphere(&whole),
+                    first_degrade_mode(&dats, &whole)
+                )
+            ),
+            format!(
+                "{:?}",
+                (
+                    gfxobj_physics_bsp(&kept),
+                    gfx_bound_box(&kept),
+                    drawing_sphere(&kept),
+                    first_degrade_mode(&dats, &kept)
+                )
+            ),
+            "gfxobj 0x{id:08X}"
+        );
+    }
+
+    // Each cell structure under a cell with a portal on every polygon, so every polygon is read.
+    let template = dats
+        .cell_dat()
+        .read_from_dat::<EnvCell>(0xA9B4_0100)
+        .expect("a Holtburg cell");
+    let env_ids = ids_of(portal, DbType::Environment);
+    let mut structs = 0;
+    for &id in &env_ids {
+        let whole = Environment::decode_payload_in(era, DataId(id), &whole(id)).expect("decodes");
+        let kept = portal
+            .read_from_dat::<Environment>(id)
+            .expect("the cache has it");
+        let mut stripped = whole.clone();
+        strip_environment(&mut stripped);
+        assert_eq!(*kept, stripped, "environment 0x{id:08X}");
+        assert_eq!(whole.cells.len(), kept.cells.len());
+        for (a, b) in whole.cells.iter().zip(&kept.cells) {
+            assert!(b.drawing_bsp.is_none());
+            let mut cell = (*template).clone();
+            cell.portals = (0..a.polygons.len())
+                .map(|i| CellPortal {
+                    flags: u16::try_from(i % 4).unwrap(),
+                    polygon_id: u16::try_from(i).unwrap(),
+                    other_cell_id: 0x0101,
+                    other_portal_id: 0,
+                })
+                .collect();
+            let cid = CellId(0xA9B4_0100);
+            assert_eq!(
+                format!("{:?}", env_cell_geometry(cid, &cell, a)),
+                format!("{:?}", env_cell_geometry(cid, &cell, b)),
+                "environment 0x{id:08X} cell {}",
+                a.cellstruct_id
+            );
+            let positions = |cs: &dereth_assets::geometry::CellStruct| {
+                cs.vertex_array
+                    .vertices
+                    .iter()
+                    .map(|v| v.position)
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(positions(a), positions(b));
+            structs += 1;
+        }
+    }
+    eprintln!(
+        "compared {} graphics objects and {structs} cell structures of {} environments",
+        gfx_ids.len(),
+        env_ids.len()
+    );
 }
 
 /// The shared world data types are send and sync.

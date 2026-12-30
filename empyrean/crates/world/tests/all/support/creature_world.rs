@@ -294,6 +294,21 @@ pub(crate) mod real_content {
     /// A human player body (the character generator's first heritage) standing at `(x, y)` on
     /// `HOME`, attackable, out of the login pink bubble, with a session.
     pub(crate) fn player(h: &mut H, x: f32, y: f32) -> ObjectGuid {
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        // a cell index from a position on the block
+        let cell = u32::from(HOME) << 16 | (((x / 24.0) as u32) * 8 + (y / 24.0) as u32 + 1);
+        let z = empyrean_world::entity::position_extensions::get_terrain_z(
+            &h.w,
+            &Position::from_components(cell, x, y, 0.0, 0.0, 0.0, 0.0, 1.0, false),
+        );
+        player_at(
+            h,
+            Position::from_components(cell, x, y, z + 0.005, 0.0, 0.0, 0.0, 1.0, false),
+        )
+    }
+
+    /// The same player body made at `at`.
+    pub(crate) fn player_at(h: &mut H, at: Position) -> ObjectGuid {
         let w = &mut h.w;
         let char_gen = w.dats.portal_dat().char_gen();
         let setup = char_gen
@@ -326,24 +341,7 @@ pub(crate) mod real_content {
         o.set_property(PropertyBool::Attackable, true);
         o.player.as_mut().unwrap().player.character =
             Some(empyrean_store::models::shard::Character::default());
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        // a cell index from a position on the block
-        let cell = u32::from(HOME) << 16 | (((x / 24.0) as u32) * 8 + (y / 24.0) as u32 + 1);
-        let z = empyrean_world::entity::position_extensions::get_terrain_z(
-            w,
-            &Position::from_components(cell, x, y, 0.0, 0.0, 0.0, 0.0, 1.0, false),
-        );
-        o.set_location(Some(Position::from_components(
-            cell,
-            x,
-            y,
-            z + 0.005,
-            0.0,
-            0.0,
-            0.0,
-            1.0,
-            false,
-        )));
+        o.set_location(Some(at));
         o.set_heartbeat_interval(Some(5.0));
         tick::world_object_initialize_heartbeats(&mut o, w.now.unix_time);
         w.objects.insert(o).expect("fresh");

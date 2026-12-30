@@ -647,6 +647,9 @@ mod real {
             .as_ref()
             .expect("built");
         assert!(ids.len() > 1000, "{} house ids", ids.len());
+        // The house weenies are read past the weenie cache, which stays as good as empty.
+        let cached = ts.world.content.get_weenie_cache_count();
+        assert!(cached < 100, "{cached} weenies cached");
 
         // the root houses of landblock 0x9DAF (two villas; see the shared crate's barrier notes)
         let roots: Vec<u32> = empyrean_tables::house_cell::ROOT_GUIDS

@@ -114,6 +114,13 @@ pub static EMPYREAN_MESSAGE_HANDLERS: &[MessageHandlerInfo] = &[
         handler: crate::py::old_handshake,
         attribute: GameMessageAttribute::new(0xF7F8, SessionState::AuthConnected),
     },
+    // An older Pyreal's automation status, before Py: dropped quietly (until the release after
+    // 0x59500000's).
+    MessageHandlerInfo {
+        name: "Dereth_AutomationStatus",
+        handler: crate::py::old_message,
+        attribute: GameMessageAttribute::new(0xF7FD, SessionState::WorldConnected),
+    },
 ];
 
 /// The row of [`EMPYREAN_MESSAGE_HANDLERS`] for `opcode` in `state`: a message a session may send

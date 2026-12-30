@@ -215,6 +215,14 @@ pub const SECTIONS: &[Section] = &[
                  too; `empyrean-import world host` turns it on for the months it hosts.",
             ),
             e(
+                "publish_weenies",
+                "PublishWeenies",
+                "Also serve GET /weenies on the status endpoint: every weenie the world can make,\n\
+                 with its class id, class name, kinds, level, icon and name, as a tab-separated list\n\
+                 that an administrator's client searches to spawn by name. Off by default; it needs\n\
+                 status_address.",
+            ),
+            e(
                 "interactive_console",
                 "InteractiveConsole",
                 "Read console commands from standard input. Set it false when the server runs as a\n\

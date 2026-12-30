@@ -242,6 +242,16 @@ impl DatLandSource {
         lock(&self.blocks).remove(&block.0);
     }
 
+    /// Drop the terrain built for blocks that are not loaded (a neighbour's, or one a route
+    /// crossed), to be built again when asked. Answers how many it dropped.
+    pub fn release_unloaded_terrain(&self) -> usize {
+        let loaded = lock(&self.loaded).clone();
+        let mut blocks = lock(&self.blocks);
+        let before = blocks.len();
+        blocks.retain(|k, _| loaded.contains(k));
+        before - blocks.len()
+    }
+
     fn shell(&self, b: &dereth_assets::world::BuildInfo, cell: CellId) -> Option<BuildingGeometry> {
         let dats = self.dats();
         let g = dats.portal_dat().read_from_dat::<GfxObj>(b.id.0)?;

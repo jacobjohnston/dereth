@@ -210,30 +210,29 @@ fn plain_caster(w: &mut World) -> Option<u32> {
     if let Some(known) = w.ai_players.plain_caster {
         return known;
     }
-    let found = w
-        .content
-        .get_all_weenies()
-        .into_iter()
-        .filter(|g| g.r#type == WeenieType::Caster.0.cast_signed())
-        .filter(|g| {
-            // Wieldable by anyone: no skill or level asked of it, and not attuned.
-            !g.weenie_properties_int.iter().any(|i| {
+    // Read past the weenie cache, which a whole read fills with every weenie.
+    let mut best: Option<(i32, u32)> = None;
+    w.content.for_each_weenie(&mut |g| {
+        let ints = &g.weenie_properties_int;
+        // Wieldable by anyone: no skill or level asked of it, and not attuned.
+        if g.r#type != WeenieType::Caster.0.cast_signed()
+            || ints.iter().any(|i| {
                 (i.r#type == PropertyInt::WieldRequirements.0 || i.r#type == PropertyInt::Attuned.0)
                     && i.value != 0
             })
-        })
-        .map(|g| {
-            let value = g
-                .weenie_properties_int
-                .iter()
-                .find(|i| i.r#type == PropertyInt::Value.0)
-                .map_or(i32::MAX, |i| i.value);
-            (value, g.class_id)
-        })
+        {
+            return;
+        }
+        let value = ints
+            .iter()
+            .find(|i| i.r#type == PropertyInt::Value.0)
+            .map_or(i32::MAX, |i| i.value);
         // Worth nothing is a staff-only or quest one (the admins' hidden Orb).
-        .filter(|(value, _)| *value > 0)
-        .min()
-        .map(|(_, class)| class);
+        if value > 0 {
+            best = Some(best.map_or((value, g.class_id), |b| b.min((value, g.class_id))));
+        }
+    });
+    let found = best.map(|(_, class)| class);
     w.ai_players.plain_caster = Some(found);
     found
 }

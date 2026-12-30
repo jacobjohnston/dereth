@@ -1,5 +1,5 @@
-//! What the places are built from: a world database's weenies, where it places them, its events
-//! and its named landmarks, as [`WorldSource`] gives them.
+//! What the places are built from: a world database's weenies, where it places them, its events,
+//! its named landmarks and its encounters, as [`WorldSource`] gives them.
 //!
 //! A world database is the content a server loads: every kind of object (a weenie, by its class
 //! id), the instances it places in the world (each where it stands, linked to the instances it
@@ -21,12 +21,15 @@ pub mod id {
         pub const COW: u32 = 15;
         pub const DOOR: u32 = 19;
         pub const LIFESTONE: u32 = 25;
+        pub const SLUMLORD: u32 = 55;
+        pub const ALLEGIANCE_BINDSTONE: u32 = 65;
     }
     /// Integer properties.
     pub mod int {
         pub const ITEM_TYPE: u32 = 1;
         /// How the object may be used: `1` for not at all.
         pub const ITEM_USEABLE: u32 = 16;
+        pub const LEVEL: u32 = 25;
         pub const ACCOUNT_REQUIREMENTS: u32 = 26;
         pub const MIN_LEVEL: u32 = 86;
         pub const MAX_LEVEL: u32 = 87;
@@ -34,6 +37,8 @@ pub mod id {
         pub const GENERATOR_TIME_TYPE: u32 = 142;
         pub const GENERATOR_START_TIME: u32 = 143;
         pub const GENERATOR_END_TIME: u32 = 144;
+        /// A house's size: `1` cottage, `2` villa, `3` mansion, `4` apartment.
+        pub const HOUSE_TYPE: u32 = 155;
         pub const LIFESPAN: u32 = 267;
         /// The object's physics state word.
         pub const PHYSICS_STATE: u32 = 93;
@@ -63,6 +68,11 @@ pub mod id {
     pub mod position {
         pub const DESTINATION: u32 = 2;
         pub const RELATIVE_DESTINATION: u32 = 26;
+    }
+    /// Kinds of emote.
+    pub mod emote {
+        /// What a creature does with an item it is given and does not take.
+        pub const REFUSE: u32 = 1;
     }
 }
 
@@ -152,6 +162,8 @@ pub struct Weenie {
     pub positions: Vec<(u32, Spot)>,
     /// What it spawns, when it is a spawner.
     pub spawns: Vec<Spawn>,
+    /// The kind of each of its emotes ([`id::emote`]).
+    pub emotes: Vec<u32>,
 }
 
 impl Weenie {
@@ -212,6 +224,13 @@ impl Weenie {
     #[must_use]
     pub fn with_spawn(mut self, spawn: Spawn) -> Self {
         self.spawns.push(spawn);
+        self
+    }
+
+    /// This weenie with an emote of kind `category`.
+    #[must_use]
+    pub fn with_emote(mut self, category: u32) -> Self {
+        self.emotes.push(category);
         self
     }
 
@@ -316,6 +335,15 @@ pub struct Sending {
     pub to: Spot,
 }
 
+/// An encounter: a spawner the land of one landblock makes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Encounter {
+    /// The landblock, `0xXXYY`.
+    pub landblock: u32,
+    /// The weenie it makes.
+    pub wcid: u32,
+}
+
 /// A world database, as the places are read from it.
 pub trait WorldSource {
     /// Every instance it places, in guid order.
@@ -330,6 +358,11 @@ pub trait WorldSource {
     fn sendings(&self) -> Vec<Sending> {
         Vec::new()
     }
+    /// Every encounter, by landblock; only the map marks read them, and a source without them
+    /// has none.
+    fn encounters(&self) -> Vec<Encounter> {
+        Vec::new()
+    }
 }
 
 /// A world database held whole in memory: what [`crate::sql::read`] reads, and a world a test
@@ -342,6 +375,7 @@ pub struct WorldContent {
     pub events: Vec<GameEvent>,
     pub landmarks: Vec<Landmark>,
     pub sendings: Vec<Sending>,
+    pub encounters: Vec<Encounter>,
 }
 
 impl WorldContent {
@@ -406,6 +440,13 @@ impl WorldContent {
         });
         self
     }
+
+    /// This world with an encounter of `wcid` in landblock `landblock` (`0xXXYY`).
+    #[must_use]
+    pub fn with_encounter(mut self, landblock: u32, wcid: u32) -> Self {
+        self.encounters.push(Encounter { landblock, wcid });
+        self
+    }
 }
 
 impl WorldSource for WorldContent {
@@ -427,5 +468,8 @@ impl WorldSource for WorldContent {
 
     fn sendings(&self) -> Vec<Sending> {
         self.sendings.clone()
+    }
+    fn encounters(&self) -> Vec<Encounter> {
+        self.encounters.clone()
     }
 }

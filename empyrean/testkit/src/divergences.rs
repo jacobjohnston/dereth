@@ -5770,6 +5770,19 @@ pub static DIVERGENCES: &[Divergence] = &[
                 `empyrean-world::all::magic::spellcasting::launch_projectiles::a_casters_imbues_grow_from_150_skill_to_400_until_july_2004`",
     },
     Divergence {
+        id: "V-map-marks",
+        kind: "arch",
+        headline: "With publishing switched on, the status endpoint also serves the world's map \
+                   marks (`/marks`): its houses, dungeon entrances with what each holds, portals \
+                   on the land and where they lead, vendors, people, collectors, bindstones, spawn \
+                   areas and camps; `/places?version=2` serves the places followed by the marks, \
+                   towns and landmarks among them, and the status document names the marks.",
+        tests: "`empyrean-server::all::status::map_marks::the_servers_content_gives_the_marks_its_emotes_and_encounters`, \
+                `empyrean-server::all::status::map_marks::marks_are_served_alone_and_after_the_places_to_a_client_asking_for_version_2`, \
+                `empyrean-server::all::status::map_marks::version_2_gives_the_old_reader_towns_and_landmarks_as_marks_and_marks_alone_does_not`, \
+                `empyrean-server::all::status::portal_table::the_places_are_served_and_the_status_document_names_both_documents`",
+    },
+    Divergence {
         id: "V-masked-weapon-amounts",
         kind: "retail",
         headline: "A weapon that strikes critically more often or harder, or cleaves armor or \

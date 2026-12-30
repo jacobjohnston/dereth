@@ -26,6 +26,7 @@
 //! the binary.
 
 pub mod admin_channel;
+pub mod art_pack;
 pub mod config_file;
 pub mod dat_directory;
 pub mod dat_identity;

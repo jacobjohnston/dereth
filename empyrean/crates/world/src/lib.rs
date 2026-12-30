@@ -24,7 +24,8 @@
 //! [`federation`] is the Dereth Network's world half (not ACE); [`loot_pools`] draws a world's
 //! own loot pools and kind mixes in place of ACE's tables (not ACE); [`automation_status`] keeps
 //! what each Pyreal client says of its automation (not ACE); [`health_bars`] sends Pyreal
-//! clients the health of what they see (not ACE). The ported folders keep ACE's
+//! clients the health of what they see (not ACE); [`loot_all`] takes everything from an open
+//! corpse or chest in one request (not ACE). The ported folders keep ACE's
 //! layout: [`entity`], [`factories`], [`managers`], [`network`], [`physics`] and
 //! [`world_objects`].
 
@@ -36,6 +37,7 @@ pub mod damage_feed;
 pub mod dispatch;
 pub mod federation;
 pub mod health_bars;
+pub mod loot_all;
 pub mod loot_pools;
 pub mod object_store;
 pub mod sessions;

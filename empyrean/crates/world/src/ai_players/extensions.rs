@@ -5,7 +5,7 @@
 
 use dereth_protocol::extensions::{
     AiFellow, AiFellows, DerethExtensions, JournalEntry, Waypoint, ADVOCATE_OFFERS, AI_FELLOWS,
-    AUTOMATION_STATUS, CHARACTER_LOOKS, DAMAGE_DEALT, HEALTH_BARS,
+    AUTOMATION_STATUS, CHARACTER_LOOKS, DAMAGE_DEALT, HEALTH_BARS, LOOT_ALL,
 };
 use empyrean_entity::enums::ChatMessageType;
 use empyrean_entity::{ObjectGuid, Position};
@@ -16,14 +16,15 @@ use crate::World;
 
 /// The extensions this server has (`automation_status` is [`crate::automation_status`],
 /// `character_looks` [`crate::character_looks`], `health_bars` [`crate::health_bars`], `damage_dealt`
-/// [`crate::damage_feed`]).
-pub const KNOWN: [&str; 6] = [
+/// [`crate::damage_feed`], `loot_all` [`crate::loot_all`]).
+pub const KNOWN: [&str; 7] = [
     AI_FELLOWS,
     ADVOCATE_OFFERS,
     AUTOMATION_STATUS,
     CHARACTER_LOOKS,
     HEALTH_BARS,
     DAMAGE_DEALT,
+    LOOT_ALL,
 ];
 
 /// Py Extensions from a client: the extensions it knows. Keeps those this server has too, and says
